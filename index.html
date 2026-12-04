@@ -303,7 +303,7 @@ const S={
 
 /* ---------------- quests ---------------- */
 function startQuest(id){const Q=REG.quests[id];if(!Q)return console.warn('no quest '+id);if(G.q[id])return;
- G.q[id]={st:'active',base:Object.assign({},G.cnt),t:G.time};if(Q.onStart)Q.onStart(S);toast((Q.type==='main'?'MAIN QUEST: ':'NEW QUEST: ')+Q.name);sfx('menu');save();checkQuests();}
+ G.q[id]={st:'active',base:Object.assign({},G.cnt),t:G.time};if(Q.type!=='main')G.track=id;if(Q.onStart)Q.onStart(S);toast((Q.type==='main'?'MAIN QUEST: ':'NEW QUEST: ')+Q.name);sfx('menu');save();checkQuests();}
 function stepIndex(id){const Q=REG.quests[id],q=G.q[id];if(!Q||!q)return -1;for(let i=0;i<Q.steps.length;i++)if(!Q.steps[i].done(S,q))return i;return Q.steps.length;}
 let questLock=false;
 function checkQuests(){if(questLock||!G)return;questLock=true;try{
@@ -316,7 +316,14 @@ function objective(){const act=Object.keys(G.q).filter(id=>G.q[id].st==='active'
  if(!act.length)return G.flags.won?'FREE ROAM. CHASE SIDE QUESTS, SHARDS AND BOUNTIES.':'TALK TO PEOPLE AROUND YOU.';
  const id=act[act.length-1],i=stepIndex(id);return stepText(REG.quests[id].steps[Math.min(i,REG.quests[id].steps.length-1)]);}
 function stepText(st){return typeof st.t==='function'?st.t(S):st.t;}
-function questTarget(id){const i=stepIndex(id),Q=REG.quests[id];if(!Q||i<0||i>=Q.steps.length)return null;const at=Q.steps[i].at;return typeof at==='function'?at(S):at;}
+function questTarget(id){const i=stepIndex(id),Q=REG.quests[id];if(!Q||i<0||i>=Q.steps.length)return null;const at=Q.steps[i].at;const t=typeof at==='function'?at(S):at;if(t)return t;
+ const pts=searchPts(id);if(!pts.length)return null;let best=null,bd=1e9;for(const p of pts){const d=p[0]===cur.id?Math.hypot(p[1]*TS+8-pl.x,p[2]*TS+8-pl.y):1e6;if(d<bd){bd=d;best=p;}}return best;}
+/* search areas for gather/hunt steps: step.find={item:'moon'} marks the items still out there, {foe:'wolf'} marks the zones where that foe roams */
+function searchPts(id){const i=stepIndex(id),Q=REG.quests[id];if(!Q||i<0||i>=Q.steps.length)return[];let f=Q.steps[i].find;if(typeof f==='function')f=f(S);if(!f)return[];const out=[];
+ for(const mid in REG.maps){const M=REG.maps[mid];if(mid==='trial')continue;
+  if(f.item&&M.items)for(const it of M.items)if(it.k===f.item&&!G.got[it.id]&&(!it.cond||it.cond(S)))out.push([mid,it.tx,it.ty,'item']);
+  if(f.foe&&M.zones)for(const z of M.zones)if(z.t&&z.t.includes(f.foe))out.push([mid,Math.round((z.r[0]+z.r[2])/2),Math.round((z.r[1]+z.r[3])/2),'zone',z.r]);}
+ return out;}
 
 /* ---------------- items & rewards ---------------- */
 function classGear(slot,tier){for(const id in REG.items){const it=REG.items[id];if(it.cls===G.cls&&it.slot===slot&&it.tier===tier)return id;}return null;}
@@ -880,17 +887,17 @@ const HUB=[
  {n:'MAP',d:'SEE WHERE YOU HAVE EXPLORED.',tab:2},
  {n:'HERO STATS',d:'STATS, PERKS AND PLAY TIME.',tab:3},
  {n:'JOURNAL',d:'EVERYTHING YOU HAVE FOUND SO FAR.',tab:4},
- {n:'OPTIONS',d:'SOUND, DIFFICULTY AND CONTROLS.',go:()=>{pauseTab=-2;optSel=0;}},
+ {n:'OPTIONS',d:'SOUND, DIFFICULTY, QUEST TRACKER.',go:()=>{pauseTab=-2;optSel=0;}},
  {n:'SAVE GAME',d:'SAVE NOW. THE GAME ALSO AUTOSAVES.',go:()=>{save();hubMsg='GAME SAVED.';hubMsgT=120;sfx('buy');}},
  {n:'QUIT TO TITLE',d:'SAVE AND RETURN TO THE TITLE SCREEN.',go:()=>{if(!quitConfirm){quitConfirm=1;sfx('warn');return;}save();quitConfirm=0;titleSel=0;mode='title';}}];
 function updHub(){if(PR.start||PR.b){if(quitConfirm){quitConfirm=0;sfx('menu');return;}mode='play';return;}
  if(PR.up){hubSel=(hubSel+HUB.length-1)%HUB.length;quitConfirm=0;sfx('menu');}if(PR.down){hubSel=(hubSel+1)%HUB.length;quitConfirm=0;sfx('menu');}
  if(PR.a){const h=HUB[hubSel];if(h.tab!==undefined){pauseTab=h.tab;pauseSel=0;sfx('menu');}else{if(h.n!=='QUIT TO TITLE'&&h.n!=='SAVE GAME')sfx('menu');h.go();}}}
 function optRows(){return[{n:'SOUND',v:muted?'OFF':'ON',act:()=>{muted=!muted;document.getElementById('bS').classList.toggle('on',muted);}},
- {n:'DIFFICULTY',v:DIFF[G.diff||0].n,act:()=>{G.diff=((G.diff||0)+1)%3;save();}},{n:'BACK',v:'',act:()=>{pauseTab=-1;}}];}
+ {n:'DIFFICULTY',v:DIFF[G.diff||0].n,act:()=>{G.diff=((G.diff||0)+1)%3;save();}},{n:'QUEST TRACKER',v:trackOn?'ON':'OFF',act:()=>{trackOn=!trackOn;try{localStorage.setItem('starfall_tracker',trackOn?'1':'0');}catch(e){}}},{n:'BACK',v:'',act:()=>{pauseTab=-1;}}];}
 function updOptions(){if(PR.start){mode='play';return;}if(PR.b){pauseTab=-1;sfx('menu');return;}const R=optRows();
  if(PR.up){optSel=(optSel+R.length-1)%R.length;sfx('menu');}if(PR.down){optSel=(optSel+1)%R.length;sfx('menu');}
- if(PR.a||((PR.left||PR.right)&&optSel<2)){R[optSel].act();sfx('menu');}}
+ if(PR.a||((PR.left||PR.right)&&optSel<R.length-1)){R[optSel].act();sfx('menu');}}
 /* called by the Android app's Back gesture */
 function pauseBack(){if(mode==='play'){openPause();return true;}if(mode!=='pause')return false;
  if(pauseTab===-1){if(quitConfirm)quitConfirm=0;else mode='play';}else pauseTab=-1;sfx('menu');return true;}
@@ -946,8 +953,8 @@ function draw(){
  for(const e of enemies)if(e.boss&&e.st==='tele')drawTele(e);
  const L=[];
  for(const n of npcsHere)if(n.visible)L.push({y:n.y,f:()=>{shadow(n.x,n.y+7,10);const img=sprFrame(n.spr,n.face||0,1,(n.anim?(frame>>4):0));if(img)ctx.drawImage(img,n.x-img.width/2,n.y-8-((frame>>5)%2));
-  const mk=n.marker?n.marker(S):null;if(mk)textS(mk,n.x-1,n.y-19+((frame>>4)%2),mk==='?'?'#7cfc6a':'#ffd23f');}});
- for(const u of pickups)L.push({y:u.y,f:()=>drawPickup(u)});
+  const mk=(n.marker?n.marker(S):null)||autoMarker(n);if(mk)textS(mk,n.x-1,n.y-19+((frame>>4)%2),mk==='?'?'#7cfc6a':'#ffd23f');}});
+ {const tm=trackSpot();if(tm)L.push({y:tm.y,f:()=>drawTrackSpot(tm)});}for(const u of pickups)L.push({y:u.y,f:()=>drawPickup(u)});
  for(const e of enemies)L.push({y:e.y,f:()=>drawEnemy(e)});
  L.push({y:pl.y,f:drawPlayer});
  L.sort((a,b)=>a.y-b.y);for(const d of L)d.f();
@@ -974,14 +981,29 @@ function draw(){
  if(flash>0){ctx.fillStyle='rgba(255,255,255,'+(flash/30)+')';ctx.fillRect(0,HUD,W,GH);}
  if(G.poison>0){ctx.fillStyle='rgba(60,200,60,0.12)';ctx.fillRect(0,HUD,W,GH);}
  if(fade>0){ctx.fillStyle='rgba(0,0,0,'+Math.min(1,fade/24)+')';ctx.fillRect(0,HUD,W,GH);}
- drawHud();drawEdgeArrow(camX,camY);
+ drawHud();drawTracker();drawEdgeArrow(camX,camY);
  if(bannerT>0&&banner&&mode==='play'){const a=Math.min(1,bannerT/30,(150-bannerT)/20);ctx.globalAlpha=Math.max(0,a);textS(banner.t,W/2,HUD+34,'#ffd23f',2,'center');if(banner.s)textS(banner.s,W/2,HUD+48,'#e8e0c8',1,'center');ctx.globalAlpha=1;}
  if(toastT>0&&toastQ.length&&(mode==='play'||mode==='menu')){const ls=wrap(toastQ[0],40),bw=Math.max(...ls.map(l=>l.length))*4+8,y=H-14-ls.length*7;ctx.fillStyle='rgba(20,16,30,0.9)';ctx.fillRect(W/2-bw/2,y,bw,ls.length*7+6);ls.forEach((l,i)=>textS(l,W/2,y+4+i*7,'#ffd23f',1,'center'));}
  if(levelUp&&mode==='play')drawLevelUp();
  if(mode==='dialog')drawDialog();if(mode==='menu')drawMenu();if(mode==='shop')drawShop();if(mode==='pause')drawPause();if(mode==='win')drawWin();}
-function trackedTarget(){const id=G.track&&G.q[G.track]&&G.q[G.track].st==='active'?G.track:Object.keys(G.q).reverse().find(i=>G.q[i].st==='active'&&REG.quests[i]&&REG.quests[i].type==='main');return id?questTarget(id):null;}
-function drawEdgeArrow(camX,camY){const tq=trackedTarget();if(!tq||tq[0]!==cur.id||mode!=='play')return;const x=tq[1]*TS+8-camX,y=tq[2]*TS+8-camY;if(x>0&&x<W&&y>0&&y<GH)return;
- const cx=W/2,cy=GH/2,a=Math.atan2(y-cy,x-cx),ex=clamp(cx+Math.cos(a)*200,6,W-7),ey=clamp(cy+Math.sin(a)*200,6,GH-7)+HUD;if((frame>>4)%3===0)return;ctx.fillStyle='#ffd23f';
+function trackedId(){return G.track&&G.q[G.track]&&G.q[G.track].st==='active'?G.track:Object.keys(G.q).reverse().find(i=>G.q[i].st==='active'&&REG.quests[i]&&REG.quests[i].type==='main')||null;}
+function trackedTarget(){const id=trackedId();return id?questTarget(id):null;}
+/* where the guide should point on this map: the target itself, or the exit that leads toward it */
+function guideSpot(){if(!cur||cur.id==='trial')return null;const t=trackedTarget();if(!t)return null;if(t[0]===cur.id)return{tx:t[1],ty:t[2],exit:false,zone:t[3]==='zone'?t[4]:null};
+ const ws=REG.warps.filter(w=>w.map===cur.id&&(!w.cond||w.cond(S)));const w=ws.find(w=>w.to===t[0])||ws.find(w=>w.to==='world')||ws[0];return w?{tx:w.tx,ty:w.ty,exit:true}:null;}
+/* "?" over anyone the current step of an active quest sends you to, when the pack gave that NPC no marker of its own */
+function autoMarker(n){if(frame%30===0||n._amF===undefined){n._amF=1;n._am=null;for(const id in G.q){if(G.q[id].st!=='active'||!REG.quests[id])continue;const Q=REG.quests[id],i=stepIndex(id);if(i<0||i>=Q.steps.length)continue;let at=Q.steps[i].at;if(typeof at==='function')at=at(S);
+  if(at&&at[0]===cur.id&&Math.abs(at[1]-n.tx)<=1&&Math.abs(at[2]-n.ty)<=1){n._am='?';break;}}}return n._am;}
+let trackOn=true;try{trackOn=localStorage.getItem('starfall_tracker')!=='0';}catch(e){}
+function trackSpot(){if(mode!=='play'&&mode!=='dialog')return null;const g=guideSpot();if(!g||g.zone)return null;if(!g.exit&&npcsHere.some(n=>n.visible&&Math.abs(n.tx-g.tx)<=1&&Math.abs(n.ty-g.ty)<=1))return null;return{x:g.tx*TS+8,y:g.ty*TS+8,exit:g.exit};}
+function drawTrackSpot(t){const b=(frame>>3)%4<2?0:1,x=Math.round(t.x),y=Math.round(t.y)-14-b;ctx.fillStyle='#000';ctx.fillRect(x-3,y-1,7,5);ctx.fillStyle=t.exit?'#4fe3ff':'#ffd23f';
+ ctx.fillRect(x-2,y,5,1);ctx.fillRect(x-1,y+1,3,1);ctx.fillRect(x,y+2,1,1);if(t.exit)textS('EXIT',x,y-8,'#4fe3ff',1,'center');}
+function trackerText(){const id=trackedId();if(!id)return null;const Q=REG.quests[id],i=stepIndex(id);if(i<0||i>=Q.steps.length)return null;let s=stepText(Q.steps[i])||'';
+ const m=s.match(/^.*?[.!](?=\s|$)/);if(m)s=m[0];if(s.length>41)s=s.slice(0,40)+'..';return{s,main:Q.type==='main'};}
+function drawTracker(){if(!trackOn||mode!=='play'||cur.id==='trial')return;const t=trackerText();if(!t)return;const w=t.s.length*4+9;
+ ctx.fillStyle='rgba(12,9,22,0.72)';ctx.fillRect(0,HUD,w,9);ctx.fillStyle=t.main?'#ffd23f':'#4fe3ff';ctx.fillRect(0,HUD,1,9);textS(t.s,4,HUD+2,t.main?'#ffe89a':'#bff4ff');}
+function drawEdgeArrow(camX,camY){const g=guideSpot();if(!g||mode!=='play')return;if(g.zone){const px=pl.x/TS,py=pl.y/TS;if(px>=g.zone[0]&&px<=g.zone[2]+1&&py>=g.zone[1]&&py<=g.zone[3]+1)return;}const x=g.tx*TS+8-camX,y=g.ty*TS+8-camY;if(x>0&&x<W&&y>0&&y<GH)return;
+ const cx=W/2,cy=GH/2,a=Math.atan2(y-cy,x-cx),ex=clamp(cx+Math.cos(a)*200,6,W-7),ey=clamp(cy+Math.sin(a)*200,6,GH-7)+HUD;if((frame>>4)%3===0)return;ctx.fillStyle=g.exit?'#4fe3ff':'#ffd23f';
  for(let i=0;i<4;i++){ctx.fillRect(Math.round(ex-Math.cos(a)*i-Math.sin(a)*(3-i)),Math.round(ey-Math.sin(a)*i+Math.cos(a)*(3-i)),1,1);ctx.fillRect(Math.round(ex-Math.cos(a)*i+Math.sin(a)*(3-i)),Math.round(ey-Math.sin(a)*i-Math.cos(a)*(3-i)),1,1);}ctx.fillRect(Math.round(ex),Math.round(ey),2,2);}
 function drawAmbience(camX,camY){const R=lastRegion||{},amb=R.amb||cur.M.amb;if(!amb)return;ctx.save();ctx.beginPath();ctx.rect(0,HUD,W,GH);ctx.clip();
  if(amb==='mist'||amb==='bog'){for(let i=0;i<6;i++){const mx=((i*61+frame*0.15*(i%2?1:-1))%(W+120)+W+120)%(W+120)-60,my=HUD+20+i*28+Math.sin(frame*0.01+i)*6;ctx.fillStyle=amb==='bog'?'rgba(150,200,120,0.08)':'rgba(220,232,240,0.07)';ctx.beginPath();ctx.ellipse(mx,my,46,12,0,0,6.283);ctx.fill();}}
@@ -1104,9 +1126,9 @@ function drawHub(){hubBg('PAUSED');textS((cur.M&&cur.M.name)||cur.id,W/2,19,'#c8
  else wrap(h.d,40).slice(0,2).forEach((l,i)=>textS(l,W/2,145+i*8,'#e8e0c8',1,'center'));
  textS('A: SELECT   B: RESUME',W/2,H-10,'#888',1,'center');}
 function drawOptions(){hubBg('OPTIONS');textS('PAUSED',W/2,19,'#c8b0ff',1,'center');
- optRows().forEach((r,i)=>{const y=38+i*13,sel=i===optSel;if(sel){ctx.fillStyle='#2a2440';ctx.fillRect(10,y-3,W-20,11);ctx.fillStyle='#ffd23f';ctx.fillRect(10,y-3,1,11);}
+ optRows().forEach((r,i)=>{const y=35+i*11,sel=i===optSel;if(sel){ctx.fillStyle='#2a2440';ctx.fillRect(10,y-3,W-20,10);ctx.fillStyle='#ffd23f';ctx.fillRect(10,y-3,1,10);}
   textS((sel?'> ':'')+r.n,14,y,sel?'#fff':'#9a92b4');if(r.v)textS((sel?'< ':'')+r.v+(sel?' >':''),W-14,y,'#ffd23f',1,'right');});
- textS(DIFF[G.diff||0].desc,W/2,80,'#9fd3ff',1,'center');
+ textS(DIFF[G.diff||0].desc,W/2,81,'#9fd3ff',1,'center');
  box(4,92,W-8,78);textS('CONTROLS',W/2,97,'#ffd23f',1,'center');
  const L=isTouch?[['D-PAD','MOVE'],['A','ATTACK / TALK'],['HOLD A','KEEP SWINGING'],['B','SPECIAL MOVE'],['+','DRINK POTION'],['R','ROLL'],['MENU / BACK','PAUSE']]
   :[['ARROWS / WASD','MOVE'],['SPACE / Z','ATTACK / TALK'],['X','SPECIAL MOVE'],['C','DRINK POTION'],['SHIFT','ROLL'],['M','SOUND'],['ENTER / ESC','PAUSE']];
@@ -1145,9 +1167,13 @@ function drawMiniMap(y0){const M=cur.M,sc=Math.max(1,Math.min(Math.floor((W-8)/c
  ctx.fillStyle='#000';ctx.fillRect(ox-1,oy-1,mw+2,mh+2);
  for(let y=0;y<cur.h;y++)for(let x=0;x<cur.w;x++){if(!seenArr[y*cur.w+x])continue;const T=tileDef(cur.rows[y][x]);ctx.fillStyle=T.mm||'#444';ctx.fillRect(ox+x*sc,oy+y*sc,sc,sc);}
  for(const k in (M.ways||{})){const[x,y]=k.split(',').map(Number);if(seenArr[y*cur.w+x]){ctx.fillStyle='#4fe3ff';ctx.fillRect(ox+x*sc-1,oy+y*sc-1,sc+2,sc+2);}}
- for(const id of questList()){const t=questTarget(id);if(t&&t[0]===cur.id&&(frame>>3)%2){ctx.fillStyle=REG.quests[id].type==='main'?'#ffd23f':'#9fd3ff';ctx.fillRect(ox+t[1]*sc-1,oy+t[2]*sc-1,sc+2,sc+2);}}
+ for(const id of questList()){const col=REG.quests[id].type==='main'?'#ffd23f':'#9fd3ff',sp=id===trackedId()?searchPts(id).filter(p=>p[0]===cur.id):[];
+  if(sp.length){for(const p of sp){ctx.fillStyle=col;if(p[3]==='zone'){const r=p[4],x0=ox+r[0]*sc,y0b=oy+r[1]*sc,w=(r[2]-r[0]+1)*sc,h=(r[3]-r[1]+1)*sc;ctx.globalAlpha=(frame>>3)%2?0.9:0.45;ctx.fillRect(x0,y0b,w,1);ctx.fillRect(x0,y0b+h-1,w,1);ctx.fillRect(x0,y0b,1,h);ctx.fillRect(x0+w-1,y0b,1,h);ctx.globalAlpha=1;}
+    else if((frame>>3)%2)ctx.fillRect(ox+p[1]*sc-1,oy+p[2]*sc-1,sc+2,sc+2);}continue;}
+  const t=questTarget(id);if(t&&t[0]===cur.id&&(frame>>3)%2){ctx.fillStyle=col;ctx.fillRect(ox+t[1]*sc-1,oy+t[2]*sc-1,sc+2,sc+2);}}
+ {const g=guideSpot();if(g&&g.exit&&(frame>>3)%2){ctx.fillStyle='#4fe3ff';ctx.fillRect(ox+g.tx*sc-1,oy+g.ty*sc-1,sc+2,sc+2);}}
  if((frame>>3)%2){ctx.fillStyle='#ffffff';ctx.fillRect(ox+Math.floor(pl.x/TS)*sc-1,oy+Math.floor(pl.y/TS)*sc-1,sc+2,sc+2);}
- textS(M.name||cur.id,W/2,H-16,'#ffd23f',1,'center');textS('GOLD: MAIN  BLUE: SIDE  CYAN: WAYSTONE',W/2,H-8,'#777',1,'center');}
+ textS(M.name||cur.id,W/2,H-16,'#ffd23f',1,'center');textS('GOLD: MAIN  BLUE: SIDE  BOX: SEARCH AREA',W/2,H-8,'#777',1,'center');}
 function drawWin(){ctx.fillStyle='rgba(10,6,20,'+Math.min(0.9,winT/60)+')';ctx.fillRect(0,0,W,H);if(winT<30)return;const E=REG.ending||{};
  textS(E.title||'VICTORY',W/2,24,'#ffd23f',3,'center');const lines=E.lines?E.lines(S):[];lines.forEach((l,i)=>textS(l,W/2,56+i*8,'#e8e0c8',1,'center'));
  const t=Math.floor(G.time/60);textS('TIME '+Math.floor(t/3600)+'H '+Math.floor(t/60)%60+'M   LV '+G.lvl+'   FOES '+G.kills,W/2,150,'#9fd3ff',1,'center');
@@ -1597,15 +1623,15 @@ const quests={
  s_nib:{name:'A SMALL PRISONER',giver:'NIB',desc:'A GOBLIN CHILD, CUT FREE FROM A SPIDER WEB.',reward:{item:'bone_charm',xp:150},
   steps:[{t:'TELL SKREEG, NIB\'S MOTHER, THAT HER SON IS SAFE. HER TENT IS SOUTH OF THE WARCAMP.',done:F('skreeg_met'),at:['world',56,35]}]},
  s_moon:{name:'MOONPETALS FOR ODDA',giver:'NAN ODDA',desc:'NAN ODDA NEEDS GLOWING MOONPETALS FOR HER REMEDIES.',reward:{item:'moon_charm',gpotions:1,xp:160,flag:'gpot_shop'},
-  steps:[{t:S=>'GATHER MOONPETALS ('+Math.min(5,S.since(S.G.q.s_moon,'pick_moon'))+'/5). MISTWOOD, FIELDS, FENMARSH.',done:(S,q)=>S.since(q,'pick_moon')>=5},{t:'BRING THE MOONPETALS TO NAN ODDA.',done:F('moon_done'),at:['world',7,38]}]},
+  steps:[{t:S=>'GATHER MOONPETALS ('+Math.min(5,S.since(S.G.q.s_moon,'pick_moon'))+'/5). MISTWOOD, FIELDS, FENMARSH.',done:(S,q)=>S.since(q,'pick_moon')>=5,find:{item:'moon'}},{t:'BRING THE MOONPETALS TO NAN ODDA.',done:F('moon_done'),at:['world',7,38]}]},
  s_wolves:{name:'WOLF BOUNTY',giver:'TAMSIN',desc:'THE WOLF PACKS ARE TAKING SHEEP.',reward:{item:'wolf_fang',gold:100,xp:150},
-  steps:[{t:S=>'HUNT WOLVES ('+Math.min(8,S.since(S.G.q.s_wolves,'kill_wolf'))+'/8).',done:(S,q)=>S.since(q,'kill_wolf')>=8},{t:'RETURN TO TAMSIN.',done:F('wolves_done'),at:['world',9,20]}]},
+  steps:[{t:S=>'HUNT WOLVES ('+Math.min(8,S.since(S.G.q.s_wolves,'kill_wolf'))+'/8).',done:(S,q)=>S.since(q,'kill_wolf')>=8,find:{foe:'wolf'}},{t:'RETURN TO TAMSIN.',done:F('wolves_done'),at:['world',9,20]}]},
  s_greymaw:{name:'GREYMAW',giver:'TAMSIN',desc:'THE ALPHA WOLF HUNTS THE EASTERN HILLS.',reward:{classGear:{slot:'armor',tier:2},gold:150,xp:260},
   steps:[{t:'HUNT GREYMAW, THE ALPHA WOLF, IN THE EASTERN HILLS.',done:F('greymaw_dead'),at:['world',48,22]},{t:'RETURN TO TAMSIN.',done:F('greymaw_done'),at:['world',9,20]}]},
  s_crates:{name:'LOST SHIPMENT',giver:'GRETA',desc:'GOBLINS STOLE GRETA\'S SUPPLY CRATES.',reward:{gold:120,potMax:1,flag:'discount',xp:130,msg:'GRETA GIVES YOU 15% OFF FROM NOW ON.'},
-  steps:[{t:S=>'FIND GRETA\'S CRATES ('+Math.min(3,S.since(S.G.q.s_crates,'pick_crate'))+'/3). ONE IN THE MISTWOOD, TWO IN THE HILLS.',done:(S,q)=>S.since(q,'pick_crate')>=3},{t:'RETURN THE CRATES TO GRETA.',done:F('crates_done'),at:['world',21,31]}]},
+  steps:[{t:S=>'FIND GRETA\'S CRATES ('+Math.min(3,S.since(S.G.q.s_crates,'pick_crate'))+'/3). ONE IN THE MISTWOOD, TWO IN THE HILLS.',done:(S,q)=>S.since(q,'pick_crate')>=3,find:{item:'crate'}},{t:'RETURN THE CRATES TO GRETA.',done:F('crates_done'),at:['world',21,31]}]},
  s_rats:{name:'PESTS IN THE FIELD',giver:'WENNA',desc:'GIANT RATS ARE EATING THE BARLEY.',reward:{gold:60,potions:2,item:'straw_hat',xp:90},
-  steps:[{t:S=>'KILL GIANT RATS IN THE FIELDS ('+Math.min(10,S.since(S.G.q.s_rats,'kill_rat'))+'/10).',done:(S,q)=>S.since(q,'kill_rat')>=10},{t:'RETURN TO WENNA.',done:F('rats_done'),at:['world',8,47]}]},
+  steps:[{t:S=>'KILL GIANT RATS IN THE FIELDS ('+Math.min(10,S.since(S.G.q.s_rats,'kill_rat'))+'/10).',done:(S,q)=>S.since(q,'kill_rat')>=10,find:{foe:'rat'}},{t:'RETURN TO WENNA.',done:F('rats_done'),at:['world',8,47]}]},
  s_pages:{name:'THE HERMIT\'S PAGES',giver:'WEYLIN',desc:'SIX PAGES OF VAEL\'S JOURNAL ARE SCATTERED ACROSS THE MARCH.',reward:{classGear:{slot:'armor',tier:4},item:'hermit_lens',xp:450},
   steps:[{t:S=>'FIND VAEL\'S JOURNAL PAGES ('+S.G.pages.length+'/6). RUINS, CAMPS AND SHRINES.',done:S=>S.G.pages.length>=6},{t:'BRING THE PAGES TO WEYLIN THE HERMIT.',done:F('pages_done'),at:['world',47,43]}]},
  s_maren:{name:'THE DROWNED CHAPEL',giver:'MAREN',desc:'A KNIGHT STILL GUARDS A CHAPEL THAT SANK THREE HUNDRED YEARS AGO.',reward:{item:'maren_locket',xp:420,gold:200},
@@ -1621,7 +1647,7 @@ const quests={
  q_sorrow:{name:'LIRA\'S SORROW',giver:'ALDREN',desc:'GRIEVING SHADES WALK THE MISTWOOD SINCE THE LANTERN WAS RELIT.',reward:{item:'lantern_ember',xp:600,dust:4},
   steps:[{t:S=>'BANISH LIRA\'S SORROW IN THE MISTWOOD ('+Math.min(8,S.since(S.G.q.q_sorrow,'kill_shade'))+'/8).',done:(S,q)=>S.since(q,'kill_shade')>=8,at:['world',18,10]},{t:'RETURN TO ALDREN.',done:F('sorrow_done'),at:['world',6,31]}]},
  s_bounty:{name:'BOUNTY',giver:'BOUNTY BOARD',hidden:1,desc:'WORK FROM THE BOUNTY BOARD BY THE SHRINE. REPEATABLE.',
-  steps:[{t:S=>{const b=S.G.bty;return b?'HUNT '+b.label+' ('+Math.min(b.n,S.since(S.G.q.s_bounty,'kill_'+b.type))+'/'+b.n+') FOR '+b.gold+' GOLD.':'CHECK THE BOUNTY BOARD.';},done:(S,q)=>!!S.G.bty&&S.since(q,'kill_'+S.G.bty.type)>=S.G.bty.n}],
+  steps:[{t:S=>{const b=S.G.bty;return b?'HUNT '+b.label+' ('+Math.min(b.n,S.since(S.G.q.s_bounty,'kill_'+b.type))+'/'+b.n+') FOR '+b.gold+' GOLD.':'CHECK THE BOUNTY BOARD.';},done:(S,q)=>!!S.G.bty&&S.since(q,'kill_'+S.G.bty.type)>=S.G.bty.n,find:S=>S.G.bty?{foe:S.G.bty.type}:null}],
   onDone:S=>{const b=S.G.bty;if(b){const r={gold:b.gold,xp:b.xp,dust:2};if(Math.random()<0.3)r.loot={lvl:S.lvl(),rarity:0};const l=S.give(r);S.toast('BOUNTY PAID: '+b.gold+' GOLD.');if(r.loot)S.say(l,null,'BOUNTY BOARD');}}}
 };
 
