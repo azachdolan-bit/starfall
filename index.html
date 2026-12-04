@@ -56,7 +56,7 @@ html.rot #btns{right:calc(14px + env(safe-area-inset-bottom));bottom:26px}
  <div id="sys"><div class="sb" id="bM">MENU</div><div class="sb" id="bS">SOUND</div><div class="sb" id="bRot">ROTATE</div></div>
 </div>
 <script>
-const GAME={"name": "Lumenmarch", "title": "LUMENMARCH", "subtitle": "", "version": "2.1"};
+const GAME={"name": "Lumenmarch", "title": "LUMENMARCH", "subtitle": "", "version": "2.2"};
 'use strict';
 /* =====================================================================
    ENGINE: BASE LAYER
@@ -624,6 +624,8 @@ function fireAttack(e,a){const dx=pl.x-e.x,dy=pl.y+3-e.y,ang=Math.atan2(dy,dx),s
  case 'custom':if(a.fn)a.fn(e,S);break;}
  if(a.then){const nx=a.then;e.act=nx;e.st='tele';e.stT=nx.tele||20;if(nx.k==='rain'||nx.k==='hazard'||nx.k==='leap')startAttack(e,nx);}}
 SF.bossAttack=(e,a)=>fireAttack(e,a);
+// end a boss fight from a script (for example a mercy choice). o.spared shows SPARED instead of DEFEATED.
+SF.endBoss=(e,o)=>{if(!e||e.dead)return;if(o&&o.spared)e.spared=1;e.hp=0;killEnemy(e);};
 function B_color(e){return e.d.color||'#c07aff';}
 function unstick(e){for(let r=1;r<6;r++)for(const[ox,oy]of[[r,0],[-r,0],[0,r],[0,-r]]){const ne={x:e.x+ox*8,y:e.y+oy*8,hw:e.hw,hh:e.hh};if(!blocked(boxOf(ne),{})){e.x=ne.x;e.y=ne.y;return;}}}
 function actTick(e){const a=e.act;e.actT--;
@@ -640,9 +642,9 @@ function bossDeath(e){const B=e.d;hitstop=12;const secs=Math.round(fightT/60);re
  if(cur.M.boss&&cur.M.boss.seal)for(const[x,y]of cur.M.boss.seal)cur.rows[y][x]=cur.M.floor||'_';
  dropLoot(e.x+10,e.y+6,(cur.M.bossLvl||G.lvl)+3*(G.ng||0),2);
  gainXp(B.xp);const g=Math.round((B.gold||100)*P.goldMul);for(let i=0;i<6;i++)pickups.push({k:'coin',v:Math.floor(g/6),x:e.x+rnd(-14,14),y:e.y+rnd(-10,10),t:0});
- sfx('win');showBanner(B.name,'DEFEATED');
+ sfx('win');showBanner(B.name,e.spared?'SPARED':'DEFEATED');
  const fin=()=>{if(B.onDeath)B.onDeath(S);for(const fn of REG.hooks.bossdead)fn(e.type,S);checkQuests();save();};
- if(B.death)later(45,()=>say(B.death,fin,B.name));else fin();}
+ const dl=typeof B.death==='function'?B.death(S):B.death;if(dl)later(45,()=>say(dl,fin,B.name));else fin();}
 const LATER=[];function later(n,fn){LATER.push({t:n,fn});}
 function runLater(){for(const l of LATER.slice()){if(--l.t<=0){LATER.splice(LATER.indexOf(l),1);l.fn();}}}
 
@@ -752,7 +754,7 @@ function trialMenu(){const L=trialList().filter(id=>TRIAL[id]||REG.bosses[id].tr
 /* ---------------- New Game+ ---------------- */
 function newGamePlus(){const keepInv=G.inv.filter((id,i,a)=>itemDef(id)&&(itemDef(id).slot==='trinket'||a.indexOf(id)===i));
  const keep={cls:G.cls,lvl:G.lvl,xp:G.xp,gold:G.gold,potMax:G.potMax,inv:keepInv,eq:G.eq,up:G.up,perks:G.perks,perkQ:[],loot:G.loot,lootN:G.lootN,dust:G.dust,pol:G.pol,rec:G.rec,diff:G.diff,time:G.time,kills:G.kills,cnt:G.cnt,ng:(G.ng||0)+1,shardBonus:(G.shardBonus||0)+G.shards,endings:Object.assign({},G.endings||{})};
- if(G.flags.end_free)keep.endings.free=1;if(G.flags.end_light)keep.endings.light=1;
+ if(G.flags.end_reunite)keep.endings.reunite=1;else if(G.flags.end_free)keep.endings.free=1;if(G.flags.end_light)keep.endings.light=1;
  const st=REG.start;newGame(G.cls,keep);toast('THE SECOND NIGHT BEGINS. FOES ARE STRONGER. SO ARE YOU.');}
 
 /* =====================================================================
@@ -1205,8 +1207,9 @@ function drawMiniMap(y0){const M=cur.M,sc=Math.max(1,Math.min(Math.floor((W-8)/c
 function drawWin(){ctx.fillStyle='rgba(10,6,20,'+Math.min(0.9,winT/60)+')';ctx.fillRect(0,0,W,H);if(winT<30)return;const E=REG.ending||{};
  textS(E.title||'VICTORY',W/2,24,'#ffd23f',3,'center');const lines=E.lines?E.lines(S):[];lines.forEach((l,i)=>textS(l,W/2,56+i*8,'#e8e0c8',1,'center'));
  const t=Math.floor(G.time/60);textS('TIME '+Math.floor(t/3600)+'H '+Math.floor(t/60)%60+'M   LV '+G.lvl+'   FOES '+G.kills,W/2,150,'#9fd3ff',1,'center');
- const sq=Object.keys(G.q).filter(i=>G.q[i].st==='done'&&REG.quests[i]&&REG.quests[i].type!=='main').length,tot=Object.values(REG.quests).filter(q=>q.type!=='main'&&!q.hidden).length;
+ const sideQ=q=>q&&q.type!=='main'&&!q.hidden&&!q.post,sq=Object.keys(G.q).filter(i=>G.q[i].st==='done'&&sideQ(REG.quests[i])).length,tot=Object.values(REG.quests).filter(sideQ).length;
  textS('SIDE QUESTS '+sq+'/'+tot+'   SHARDS '+G.shards+'   PAGES '+G.pages.length,W/2,160,'#9fd3ff',1,'center');
+ if(E.count)textS('ENDINGS SEEN '+Math.min(E.count,Object.keys(G.endings||{}).length)+'/'+E.count,W/2,170,'#c07aff',1,'center');
  if(winT>120&&(frame>>5)%2)textS('A: KEEP EXPLORING',W/2,182,'#fff',1,'center');}
 function drawTitle(){ctx.fillStyle='rgba(8,6,22,0.62)';ctx.fillRect(0,0,W,H);
  for(let i=0;i<34;i++){const sx=(i*53)%W,sy=(i*37)%70+4;ctx.fillStyle=(frame>>3)%(3+i%4)?'#ffffff':'#4fe3ff';ctx.fillRect(sx,sy,1,1);}
@@ -1465,8 +1468,11 @@ const bosses={
    {at:0.7,line:'VAEL: YOU WILL NOT TAKE HER FROM ME AGAIN!',move:'hover',speed:0.7,gap:46,enter:e=>SF.bossAttack(e,{k:'shield',n:3,type:'crystal',dist:70,distY:40,say:'VAEL RAISES A WARD! SHATTER THE THREE CRYSTALS!'}),
     attacks:[{k:'summon',type:'skel',n:2,max:3,lvl:7,tele:30},{k:'spiral',arms:3,dur:140,rate:5,speed:1.2,tele:30},{k:'teleport',tele:20},{k:'aimed',n:5,spread:0.2,volleys:2,speed:2,tele:24}]},
    {at:0.35,line:'VAEL: LIRA... FORGIVE ME. THE LIGHT GOES OUT.',move:'hover',speed:0.8,gap:38,enter:e=>{SF.bossAttack(e,{k:'dark',radius:52,say:'THE THRONE ROOM SINKS INTO DARKNESS...'});},
-    attacks:[{k:'spiral',arms:4,dur:160,rate:6,speed:1.15,tele:30},{k:'rain',kind:'blast',n:7,radius:15,tele:44,mul:1.1},{k:'teleport',tele:18},{k:'ring',n:16,rings:3,speed:1.1,tele:26},{k:'summon',type:'shade',n:2,max:2,lvl:7,tele:30},{k:'aimed',n:7,spread:0.18,volleys:2,speed:2.1,tele:24}]}],
-  death:['VAEL: THE LIGHT... SHE IS STILL... SO WARM.','VAEL: TELL ALDREN... I FORGIVE HIM. I NEVER COULD... WHILE I LIVED.','VAEL: LIRA... FATHER IS SORRY IT TOOK SO LONG.','THE STAR LANTERN ROLLS FROM HIS HAND, STILL BURNING.'],
+    attacks:[{k:'spiral',arms:4,dur:160,rate:6,speed:1.15,tele:30},{k:'rain',kind:'blast',n:7,radius:15,tele:44,mul:1.1},{k:'teleport',tele:18},{k:'ring',n:16,rings:3,speed:1.1,tele:26},{k:'summon',type:'shade',n:2,max:2,lvl:7,tele:30},{k:'aimed',n:7,spread:0.18,volleys:2,speed:2.1,tele:24}]},
+   {at:0.12,line:'VAEL STAGGERS. THE VIOLET FIRE AROUND HIM SPUTTERS.',move:'hover',speed:0.75,gap:42,enter:(e,S)=>vaelMercy(e,S),
+    attacks:[{k:'spiral',arms:4,dur:150,rate:6,speed:1.15,tele:30},{k:'teleport',tele:18},{k:'aimed',n:7,spread:0.18,volleys:2,speed:2.1,tele:24},{k:'ring',n:16,rings:2,speed:1.1,tele:26}]}],
+  death:S=>S.f('vael_spared')?['THE VIOLET FIRE IN VAEL\'S EYES GUTTERS AND GOES OUT. HE LOOKS VERY OLD, AND VERY TIRED.','VAEL: YOU READ THEM. ALL SIX. I CAN SEE IT IN YOUR FACE.','VAEL: THEN YOU KNOW I NEVER WANTED HER IN THE GLASS. I ONLY WANTED HER HOME.','HE SETS THE STAR LANTERN ON THE STONES AND PUSHES IT TOWARD YOU.','VAEL: TAKE IT TO ALDREN. I WILL FOLLOW YOU DOWN THE MOUNTAIN. IT IS TIME HE AND I STOPPED HIDING FROM EACH OTHER.']:
+   ['VAEL: THE LIGHT... SHE IS STILL... SO WARM.','VAEL: TELL ALDREN... I FORGIVE HIM. I NEVER COULD... WHILE I LIVED.','VAEL: LIRA... FATHER IS SORRY IT TOOK SO LONG.','THE STAR LANTERN ROLLS FROM HIS HAND, STILL BURNING.'],
   onDeath:S=>{S.drop('relic',17,4,{id:'lantern',reward:{flag:'lantern'},say:['YOU LIFT THE STAR LANTERN. FOR A MOMENT YOU HEAR A CHILD LAUGHING, VERY FAR AWAY.','CARRY IT HOME TO ALDREN.']});
    if(S.ng()>0&&!S.own(S.classGear('weapon',6)))S.say(S.give({classGear:{slot:'weapon',tier:6}}).concat(S.give({classGear:{slot:'armor',tier:6}})),null,'STARBORN GEAR');}}
 };
@@ -1508,7 +1514,29 @@ function aldrenMenu(S,lines){S.say(lines,()=>{S.save();const G=S.G,cost=40*S.lvl
    cb:()=>S.ask('BEGIN THE SECOND NIGHT?',['NOT YET','YES, BEGIN'],i=>{if(i)newGamePlus();})});
   if(opts.length>1)S.menu('ALDREN',opts,{sub:'ANYTHING ELSE?'});},'ALDREN');}
 function vaelProjection(S){S.set('m_vael1');S.burst(Math.floor(pl.x/16),Math.floor(pl.y/16)-2,'#c07aff',30);S.sfx('warp');
- S.say(['THE AIR GOES COLD. A TALL FIGURE OF VIOLET LIGHT STANDS IN THE SNOW AHEAD OF YOU.','VAEL: SO ALDREN\'S NEW HOUND HAS FOUND THE ROAD. DID HE TELL YOU WHAT YOU ARE FETCHING FOR HIM?','VAEL: NO. HE NEVER TELLS ANYONE ANYTHING. CLIMB, THEN. ASK THE SHRINE WHAT HE DID.','THE FIGURE COMES APART LIKE SMOKE. SOMEWHERE FAR AWAY, A CHILD LAUGHS.'],null,'VAEL');}
+ S.say(['THE AIR GOES COLD. A TALL FIGURE OF VIOLET LIGHT STANDS IN THE SNOW AHEAD OF YOU.','VAEL: SO ALDREN\'S NEW HOUND HAS FOUND THE ROAD. DID HE TELL YOU WHAT YOU ARE FETCHING FOR HIM?','VAEL: NO. HE NEVER TELLS ANYONE ANYTHING.','VAEL: YOU WONDER HOW IT GOT PAST HIS GATE? GRATH\'S RAIDERS CARRIED IT THAT FAR. THE GATE STOPS GOBLINS. IT WAS NEVER MADE TO STOP HER.','VAEL: I CALLED, AND THE LANTERN DRIFTED THROUGH THE BARS TO ME, LIKE A MOTH TO A WINDOW.','VAEL: CLIMB, THEN. ASK THE SHRINE WHAT HE DID.','THE FIGURE COMES APART LIKE SMOKE. SOMEWHERE FAR AWAY, A CHILD LAUGHS.'],null,'VAEL');}
+function vaelMercy(e,S){if(e.trial||S.G.pages.length<6)return;
+ S.say(['VAEL SINKS TO ONE KNEE. THE LANTERN AT HIS SIDE GLOWS BRIGHTER, AS IF SOMETHING INSIDE IS PRESSING AGAINST THE GLASS.','YOU THINK OF THE SIX PAGES IN YOUR PACK. A CANDLE WITH NO WICK. A GIRL WHO LAUGHED UNTIL SHE HICCUPED.','VAEL: WELL? FINISH IT. ALDREN\'S HOUNDS ALWAYS FINISH IT.'],
+  ()=>S.ask('VAEL KNEELS',['FINISH IT','LOWER YOUR WEAPON'],i=>{if(!i){S.toast('VAEL: ...AS I THOUGHT.');return;}S.set('vael_spared');SF.endBoss(e,{spared:1});}),'VAEL');}
+function aldrenConfront(S){S.say(['YOU WENT TO THE SHRINE. I CAN SEE IT ON YOU, LIKE FROST ON A WINDOW.','GO ON, THEN. SAY IT.'],
+ ()=>S.ask('ALDREN',['YOU LIED TO ME','WHY DID YOU DO IT?'],i=>{S.set('m_confront',i?2:1);
+  S.say(i?['BECAUSE ITS LIGHT KEPT THE SHADOW FOLK OUT OF OUR HOMES, AND I HAD A VILLAGE TO PROTECT.','BECAUSE VAEL HAD ALREADY DONE THE CRUEL PART. I TOLD MYSELF I WAS ONLY USING WHAT WAS LEFT.','AND BECAUSE WHEN HE CAME FOR HER, HE CAME WITH A WAR. I WAS AFRAID. I HAVE BEEN AFRAID FOR THREE HUNDRED YEARS.','GO TO DUSKHOLD. WHEN YOU COME BACK, THE CHOICE WILL BE YOURS. NOT MINE.']
+   :['YES. FOR THREE HUNDRED YEARS I TOLD EVERYONE THE LANTERN WAS A GIFT FROM THE STARS. IT WAS EASIER THAN THE TRUTH.','THE TRUTH IS THAT I TOOK A CHILD\'S LIGHT FROM HER FATHER AND HUNG IT OVER A VILLAGE.','GO TO DUSKHOLD. BRING HER BACK. WHEN YOU DO, I WILL NOT LIE TO YOU AGAIN.'],null,'ALDREN');}),'ALDREN');}
+function endingScene(key,sp){
+ if(key==='reunite')return['YOU STEP BACK OUTSIDE AND WAVE. VAEL WALKS UP THE PATH. ALDREN GOES VERY STILL.','ALDREN: ...VAEL.','VAEL: MASTER.','NEITHER OF THEM MOVES. SO YOU SET THE LANTERN ON THE TABLE BETWEEN THEM, AND OPEN IT.','A SMALL WARM LIGHT RISES. IT CIRCLES ALDREN ONCE, THEN SETTLES ON VAEL\'S SHOULDER. IT DOES NOT FLY AWAY.','LIRA: HELLO, PAPA. HELLO, ALDREN. YOU BOTH GOT SO OLD.','FREE OF THE GLASS, HER LIGHT IS SOFT AND WARM. IT BURNS NO ONE.','ALDREN: I AM SORRY. TO BOTH OF YOU. I SHOULD HAVE SAID IT THREE HUNDRED YEARS AGO.','VAEL: SO SHOULD I.'];
+ if(key==='free')return['YOU OPEN THE LANTERN. A SMALL WARM LIGHT RISES, CIRCLES ONCE AROUND ALDREN\'S HEAD, AND DRIFTS UP INTO THE STARS.',sp?'ALDREN: ...GOODBYE, LITTLE ONE.':'ALDREN: ...GOODBYE, LITTLE ONE. GIVE YOUR FATHER MY APOLOGIES.',sp?'DOWN BY THE BRIDGE, A MAN IN A VIOLET ROBE WATCHES HER GO. HE DOES NOT CALL HER BACK. WHEN YOU LOOK AGAIN, HE IS GONE.':null];
+ return['YOU SET THE LANTERN ON THE PEDESTAL. ITS LIGHT ROLLS OUT OVER BRAMBLEWICK LIKE A TIDE.','ALDREN: THANK YOU. I WILL SIT WITH HER, SOME NIGHTS. SOMEONE SHOULD.',sp?'DOWN BY THE BRIDGE, A MAN IN A VIOLET ROBE TURNS AWAY FROM THE LIGHT AND WALKS BACK TOWARD THE MOUNTAINS.':null];}
+function lanternChoice(S){const sp=S.f('vael_spared'),cf=S.val('m_confront');
+ S.say([sp?'THE LANTERN. AND... HE IS OUTSIDE, ISN\'T HE? I FELT HIM CROSS THE BRIDGE THIS MORNING.':'THE LANTERN. YOU BROUGHT IT HOME.',
+  cf===1?'I PROMISED YOU NO MORE LIES. SO HERE IS ALL OF IT.':cf===2?'YOU ASKED ME WHY, BEFORE. I GAVE YOU REASONS. NONE OF THEM WERE GOOD ENOUGH.':null,
+  '...AND YOU KNOW NOW. VAEL WAS MY APPRENTICE. LIRA WAS HIS DAUGHTER. HER LIGHT IS WHAT BURNS INSIDE THAT GLASS.','I TOLD MYSELF IT WAS FOR THE VILLAGE. THAT ONE SMALL CRUELTY BOUGHT THREE HUNDRED YEARS OF SAFE NIGHTS.',
+  'THE CHOICE SHOULD NOT BE MINE AGAIN. IT IS YOURS. RELIGHT THE SHRINE AND KEEP THE MARCH SAFE. OR OPEN THE LANTERN AND LET HER REST.',
+  sp?'OR... OPEN IT WITH HIM HERE. I DO NOT KNOW WHAT SHE WILL DO. I HAVE NOT KNOWN WHAT SHE WOULD DO FOR THREE HUNDRED YEARS.':null],
+  ()=>S.ask('THE STAR LANTERN',['RELIGHT THE SHRINE','SET LIRA FREE'].concat(sp?['BRING THEM TOGETHER']:[]),i=>{const key=['light','free','reunite'][i];
+   S.set(i?'end_free':'end_light');if(key==='reunite')S.set('end_reunite');const E=S.G.endings||(S.G.endings={});E[key]=1;
+   S.say(endingScene(key,sp),()=>{S.set('won');S.save();S.ending();},'ALDREN');}),'ALDREN');}
+function ngDream(S){if(!S.ng())return null;const E=S.G.endings||{};
+ return E.reunite?'STRANGE. I DREAMED LAST NIGHT THAT AN OLD FRIEND CAME HOME, AND I WOKE UP SMILING. ...NEVER MIND. LISTEN.':E.free?'STRANGE. I DREAMED THE LANTERN WAS EMPTY, AND I WAS GLAD. ...NEVER MIND. LISTEN.':E.light?'STRANGE. I DREAMED I SAT BY THE SHRINE AND TALKED TO IT, NIGHT AFTER NIGHT. ...NEVER MIND. LISTEN.':null;}
 /* ---------------- maps ---------------- */
 const RM=CORE_MAPS;
 const TRIAL_ROWS=['WWWWWWWWWWWYWWWWWWWWWWWW',...Array(12).fill(0).map((_,i)=>'W'+(i%4===1?'_':'_').repeat(22)+'W').map((r,i)=>i===3||i===8?'Y'+r.slice(1,-1)+'Y':r),'WWWWWWWWWWWW_WWWWWWWWWWW','WWWWWWWWWWWW_WWWWWWWWWWW'];
@@ -1553,24 +1581,23 @@ const maps={
 };
 const warps=[{map:'world',tx:27,ty:8,to:'tower',x:11,y:23,dir:1},{map:'tower',tx:11,ty:24,to:'world',x:27,y:9,dir:0},
  {map:'world',tx:64,ty:48,to:'chapel',x:13,y:18,dir:1},{map:'chapel',tx:13,ty:19,to:'world',x:64,y:47,dir:1},
- {map:'world',tx:54,ty:2,to:'duskhold',x:17,y:27,dir:1},{map:'duskhold',tx:17,ty:28,to:'world',x:54,y:3,dir:0},
+ {map:'world',tx:54,ty:2,to:'duskhold',x:17,y:27,dir:1,cond:S=>S.f('m_shrine')||S.f('m_dusk'),msg:'A WARD OF COLD STARLIGHT HOLDS THE DOOR SHUT. DOWN THE PASS TO THE WEST, A SHRINE IS HUMMING.'},{map:'duskhold',tx:17,ty:28,to:'world',x:54,y:3,dir:0},
  {map:'trial',tx:12,ty:14,to:'world',x:46,y:7,dir:0}];
 
 /* ---------------- NPCs ---------------- */
 const npcs=[
- {id:'aldren',map:'world',tx:6,ty:31,name:'ALDREN',sprite:'npc_aldren',marker:S=>(!S.f('m_talk1')||stepIs(S,'m1',3)||(S.f('lantern')&&!S.f('won'))||stepIs(S,'s_shards2',1))?'!':null,
+ {id:'aldren',map:'world',tx:6,ty:31,name:'ALDREN',sprite:'npc_aldren',marker:S=>(!S.f('m_talk1')||stepIs(S,'m1',3)||(S.f('lantern')&&!S.f('won'))||stepIs(S,'s_shards2',1)||(S.f('m_shrine')&&!S.f('lantern')&&!S.f('m_confront')))?'!':null,
   talk:S=>{const C=S.cls();
-   if(!S.f('m_talk1'))return S.say(['AH. YOU CAME. GOOD.','THE STAR LANTERN IS GONE. GOBLINS CLIMBED THE SHRINE AT MOONRISE AND CARRIED IT EAST, TOWARD THE MOUNTAINS.','I HAVE KEPT THAT LANTERN FOR THREE HUNDRED YEARS. ITS LIGHT HOLDS BACK THINGS THAT WOULD OTHERWISE WALK INTO OUR HOMES.','THE ONLY ROAD TO THE MOUNTAINS IS SEALED BY A RUNE GATE. I HID ITS RUNE IN THE OLD WATCHTOWER, DEEP IN THE MISTWOOD.','SEEK TAMSIN THE RANGER AT HER LODGE FIRST. NOBODY KNOWS THOSE WOODS BETTER.',classLine[C],'AND SPEAK WITH THE VILLAGE. GRETA SELLS GEAR, BRANNOC HONES IT, AND THE BOUNTY BOARD BY THE SHRINE ALWAYS HAS WORK.'],()=>S.set('m_talk1'),'ALDREN');
-   if(stepIs(S,'m1',3))return S.say(['YOU FOUGHT THE WEBMOTHER AND LIVED? THEN THE STARS CHOSE WELL.','BUT THIS IS ONLY HALF THE RUNE. THESE ARE GOBLIN CLAW MARKS. GRATH, THE WARCHIEF OF THE EASTERN HILLS. HIS RAIDERS REACHED THE TOWER FIRST.','CROSS THE OLD STONE BRIDGE. SER CALDER GUARDS THE MOUNTAIN ROAD. HE WILL KNOW WHERE GRATH CAMPS.','...A JOURNAL PAGE? LET ME SEE. NO. NO, IT CANNOT BE. KEEP IT. WE WILL SPEAK OF IT ANOTHER TIME.'],()=>S.set('m_talk2'),'ALDREN');
-   if(S.f('lantern')&&!S.f('won'))return S.say(['THE LANTERN. YOU BROUGHT IT HOME.','...AND YOU KNOW NOW. VAEL WAS MY APPRENTICE. LIRA WAS HIS DAUGHTER. HER LIGHT IS WHAT BURNS INSIDE THAT GLASS.','I TOLD MYSELF IT WAS FOR THE VILLAGE. THAT ONE SMALL CRUELTY BOUGHT THREE HUNDRED YEARS OF SAFE NIGHTS.','THE CHOICE SHOULD NOT BE MINE AGAIN. IT IS YOURS. RELIGHT THE SHRINE AND KEEP THE MARCH SAFE. OR OPEN THE LANTERN AND LET HER REST.'],
-    ()=>S.ask('THE STAR LANTERN',['RELIGHT THE SHRINE','SET LIRA FREE'],i=>{S.set(i?'end_free':'end_light');
-     S.say(i?['YOU OPEN THE LANTERN. A SMALL WARM LIGHT RISES, CIRCLES ONCE AROUND ALDREN\'S HEAD, AND DRIFTS UP INTO THE STARS.','ALDREN: ...GOODBYE, LITTLE ONE. GIVE YOUR FATHER MY APOLOGIES.']:['YOU SET THE LANTERN ON THE PEDESTAL. ITS LIGHT ROLLS OUT OVER BRAMBLEWICK LIKE A TIDE.','ALDREN: THANK YOU. I WILL SIT WITH HER, SOME NIGHTS. SOMEONE SHOULD.'],()=>{S.set('won');S.save();S.ending();},'ALDREN');}),'ALDREN');
-   if(stepIs(S,'s_shards2',1))return S.say(['EIGHT SHARDS. YOU FOUND THEM ALL. HOLD STILL...','THE SHARDS FUSE IN YOUR PALM INTO A SINGLE BURNING STAR.'],()=>S.set('shards_done'),'ALDREN');
+   if(!S.f('m_talk1'))return S.say(['AH. YOU CAME. GOOD.',ngDream(S),'THE STAR LANTERN IS GONE. GOBLINS CLIMBED THE SHRINE AT MOONRISE AND CARRIED IT EAST, TOWARD THE MOUNTAINS.','I HAVE KEPT THAT LANTERN FOR THREE HUNDRED YEARS. ITS LIGHT HOLDS BACK THINGS THAT WOULD OTHERWISE WALK INTO OUR HOMES.','THE ONLY ROAD TO THE MOUNTAINS IS SEALED BY A RUNE GATE. I HID ITS RUNE IN THE OLD WATCHTOWER, DEEP IN THE MISTWOOD.','SEEK TAMSIN THE RANGER AT HER LODGE FIRST. NOBODY KNOWS THOSE WOODS BETTER.',classLine[C],'AND SPEAK WITH THE VILLAGE. GRETA SELLS GEAR, BRANNOC HONES IT, AND THE BOUNTY BOARD BY THE SHRINE ALWAYS HAS WORK.'],()=>S.set('m_talk1'),'ALDREN');
+   if(stepIs(S,'m1',3))return S.say(['YOU FOUGHT THE WEBMOTHER AND LIVED? THEN THE STARS CHOSE WELL.','BUT THIS IS ONLY HALF THE RUNE. THESE ARE GOBLIN CLAW MARKS. GRATH, THE WARCHIEF OF THE EASTERN HILLS. HIS RAIDERS REACHED THE TOWER FIRST.','CROSS THE OLD STONE BRIDGE. SER CALDER GUARDS THE MOUNTAIN ROAD. HE WILL KNOW WHERE GRATH CAMPS.',S.G.pages.includes('p1')?'...A JOURNAL PAGE? LET ME SEE. NO. NO, IT CANNOT BE. KEEP IT. WE WILL SPEAK OF IT ANOTHER TIME.':null],()=>S.set('m_talk2'),'ALDREN');
+   if(S.f('lantern')&&!S.f('won'))return lanternChoice(S);
+   if(stepIs(S,'s_shards2',1))return S.say(['EIGHT SHARDS. YOU FOUND THEM ALL. HOLD STILL...',S.f('m_shrine')?'YOU KNOW WHAT THESE ARE NOW, DON\'T YOU? PIECES OF HER LIGHT. SHE DROPPED THEM ACROSS THE MARCH LIKE BREADCRUMBS, HOPING SOMEONE WOULD FOLLOW.':null,'THE SHARDS FUSE IN YOUR PALM INTO A SINGLE BURNING STAR.'],()=>S.set('shards_done'),'ALDREN');
    S.heal();
    if(S.q('s_shards1')==='none')return S.say(['ONE MORE THING. WHEN THE LANTERN WAS TORN FROM THE SHRINE, SHARDS OF STARLIGHT SCATTERED ACROSS THE MARCH.','EACH ONE WILL MAKE YOU STRONGER. LOOK BEHIND BRUSH, BEYOND CRACKED WALLS, ON LITTLE ISLANDS. THE STARS LIKE TO HIDE.'],()=>S.start('s_shards1'),'ALDREN');
+   if(S.f('m_shrine')&&!S.f('lantern')&&!S.f('m_confront'))return aldrenConfront(S);
    if(S.f('won')&&S.f('end_light')&&S.q('q_sorrow')==='none')return S.say(['SHE IS BACK IN THE GLASS, AND THE MARCH IS SAFE. AND YET...','PALE THINGS WALK THE MISTWOOD AT NIGHT NOW. LIRA\'S SORROW. HER GRIEF SPILLS OUT WHERE HER LIGHT CANNOT.','I CANNOT UNDO WHAT I DID. BUT I CAN EASE IT. BANISH EIGHT OF THEM AND COME BACK TO ME.'],()=>S.start('q_sorrow'),'ALDREN');
    if(stepIs(S,'q_sorrow',1))return S.say(['THE MISTWOOD IS QUIETER. I SAT WITH THE LANTERN LAST NIGHT AND TOLD HER ABOUT YOU.','THIS FLOATED OUT OF THE GLASS THIS MORNING. I THINK IT IS MEANT FOR YOU. SHE NEVER COULD HOLD A GRUDGE.'],()=>S.set('sorrow_done'),'ALDREN');
-   if(S.f('won'))return aldrenMenu(S,['THE MARCH IS QUIET. MOSTLY. THE BOUNTY BOARD STILL HAS WORK, AND THE WORLD STILL HIDES ITS SECRETS.','YOUR WOUNDS ARE HEALED.']);
+   if(S.f('won'))return aldrenMenu(S,[S.f('end_reunite')?'VAEL IS OUT BACK, TEACHING LIRA TO MAKE CANDLES BURN WITHOUT WICKS. THE HOUSE SMELLS OF SMOKE. I HAVE NEVER BEEN HAPPIER.':null,'THE MARCH IS QUIET. MOSTLY. THE BOUNTY BOARD STILL HAS WORK, AND THE WORLD STILL HIDES ITS SECRETS.','YOUR WOUNDS ARE HEALED.']);
    if(S.f('boss_grath')&&!S.f('m_shrine'))return S.say(['GRATH SAID THE LIGHT BURNS HIS PEOPLE? ...YES. I SUPPOSE IT DOES.','THERE ARE THINGS I SHOULD HAVE TOLD YOU. THE SHRINE OF STARS IN THE HIGH PASS WILL SHOW YOU BETTER THAN I CAN.','REST. YOUR WOUNDS ARE HEALED.'],null,'ALDREN');
    aldrenMenu(S,['YOUR PATH: '+S.objective(),'REST BY MY FIRE A MOMENT. YOUR WOUNDS ARE HEALED.']);}},
  {id:'greta',map:'world',tx:21,ty:31,name:'GRETA',sprite:'npc_greta',marker:S=>(S.f('m_talk1')&&S.q('s_crates')==='none')?'!':stepIs(S,'s_crates',1)?'?':null,
@@ -1578,13 +1605,14 @@ const npcs=[
    if(stepIs(S,'s_crates',1))return S.say(['MY CRATES! ALL THREE! YOU ARE A TREASURE.','FROM NOW ON YOU GET THE FRIENDS AND FAMILY PRICE. AND HAVE A BIGGER POTION BELT, ON THE HOUSE.'],()=>S.set('crates_done'),'GRETA');
    if(S.f('m_talk1')&&S.q('s_crates')==='none')return S.say(['GOBLINS RAIDED MY SUPPLY WAGON ON THE ROAD. THREE CRATES, GONE. ONE IN THE MISTWOOD, TWO OUT IN THE HILLS, IF THE TRACKS DON\'T LIE.','FIND THEM AND I\'LL MAKE IT WORTH YOUR WHILE. NOW, WHAT CAN I GET YOU?'],()=>{S.start('s_crates');S.shop('greta');},'GRETA');
    S.shop('greta');}},
- {id:'brannoc',map:'world',tx:27,ty:31,name:'BRANNOC',sprite:'npc_brannoc',talk:S=>{if(!S.f('met_brannoc'))return S.say(['BRANNOC: FORGE IS HOT. BRING ME GOLD AND I\'LL MAKE WHATEVER YOU\'RE CARRYING SING.','UP TO PLUS FIVE. COSTS MORE EACH TIME. QUALITY ISN\'T CHEAP.'],()=>{S.set('met_brannoc');smith(S);},'BRANNOC');smith(S);}},
+ {id:'brannoc',map:'world',tx:27,ty:31,name:'BRANNOC',sprite:'npc_brannoc',talk:S=>{if(!S.f('met_brannoc'))return S.say(['FORGE IS HOT. BRING ME GOLD AND I\'LL MAKE WHATEVER YOU\'RE CARRYING SING.','UP TO PLUS FIVE. COSTS MORE EACH TIME. QUALITY ISN\'T CHEAP.'],()=>{S.set('met_brannoc');smith(S);},'BRANNOC');smith(S);}},
  {id:'odda',map:'world',tx:7,ty:38,name:'NAN ODDA',sprite:'npc_odda',marker:S=>(S.f('m_talk1')&&S.q('s_moon')==='none')?'!':stepIs(S,'s_moon',1)?'?':null,
   talk:S=>{if(stepIs(S,'s_moon',1))return S.say(['FIVE MOONPETALS, STILL GLOWING. YOU HAVE GOOD HANDS FOR THIS.','HERE. A CHARM TO MAKE YOUR POTIONS STRONGER. AND I\'VE TAUGHT GRETA TO BREW THE GREATER KIND. SHE\'LL SELL THEM NOW.'],()=>S.set('moon_done'),'NAN ODDA');
    if(S.f('m_talk1')&&S.q('s_moon')==='none')return S.say(['A HERO? HMPH. THEN MAKE YOURSELF USEFUL. I NEED MOONPETALS FOR MY REMEDIES.','THEY GLOW PALE BLUE. THEY GROW IN THE MISTWOOD, IN WENNA\'S FIELDS, AND OUT IN THE FENMARSH. BRING ME FIVE.'],()=>S.start('s_moon'),'NAN ODDA');
-   if(S.f('m_shrine'))return S.say(['YOU\'VE SEEN THE SHRINE\'S VISION, HAVEN\'T YOU? I CAN TELL. YOU HAVE THAT LOOK.','MY GRANDMOTHER SPOKE OF A SAD MAN WHO VISITED ALDREN, LONG AGO. HE HELD A LITTLE GIRL\'S HAND. AFTER THAT, ONLY THE LANTERN CAME BACK.'],null,'NAN ODDA');
+   if(S.f('end_reunite'))return S.say(['THERE\'S A MAN IN A STAR MAGE\'S ROBE AT ALDREN\'S FIRE NOW. MY GRANDMOTHER SAID THE SAD MAN HELD A LITTLE GIRL\'S HAND.','I SAW HIM LAST NIGHT. THERE WAS A SMALL LIGHT ON HIS SHOULDER. I THINK HE STILL DOES.'],null,'NAN ODDA');
    if(S.f('end_free'))return S.say(['THE NIGHTS ARE DARKER. I SLEEP BETTER, IF YOU CAN BELIEVE IT. A GOBLIN BOUGHT HERBS FROM ME YESTERDAY. PAID IN BUTTONS.'],null,'NAN ODDA');
    if(S.f('end_light'))return S.say(['THE LANTERN BURNS AGAIN. IT LOOKS DIFFERENT NOW THAT I KNOW. WARMER. SADDER.'],null,'NAN ODDA');
+   if(S.f('m_shrine'))return S.say(['YOU\'VE SEEN THE SHRINE\'S VISION, HAVEN\'T YOU? I CAN TELL. YOU HAVE THAT LOOK.','MY GRANDMOTHER SPOKE OF A SAD MAN WHO VISITED ALDREN, LONG AGO. HE HELD A LITTLE GIRL\'S HAND. AFTER THAT, ONLY THE LANTERN CAME BACK.'],null,'NAN ODDA');
    S.say(['THE LANTERN WAS LIT BEFORE MY GRANDMOTHER WAS BORN. NOBODY EVER ASKED WHAT MADE IT SHINE. FUNNY, THAT.'],null,'NAN ODDA');}},
  {id:'pip',map:'world',tx:22,ty:38,name:'PIP',sprite:'npc_pip',marker:S=>S.q('s_biscuit')==='none'?'!':stepIs(S,'s_biscuit',1)?'?':null,
   talk:S=>{if(S.q('s_biscuit')==='none')return S.say(['HAVE YOU SEEN BISCUIT? HE\'S MY DOG. HE CHASED A SQUIRREL INTO THE MISTWOOD AND DIDN\'T COME BACK.','PLEASE FIND HIM! HE\'S BROWN AND HE HAS ONE FLOPPY EAR.'],()=>S.start('s_biscuit'),'PIP');
@@ -1608,6 +1636,7 @@ const npcs=[
   talk:S=>{if(stepIs(S,'s_nib',0))return S.say(['A PINK-SKIN AT MY TENT. WHAT DO YOU WANT?','...NIB? MY NIB? HE\'S SAFE? YOU CUT HIM OUT OF A WEB?','SKREEG: THEN I OWE YOU. TAKE THIS CHARM. AND LISTEN, PINK-SKIN. THE LANTERN LIGHT BURNS US. THAT IS WHY WE LIVE OUT HERE IN THE ROCKS.','SKREEG: GRATH THINKS VAEL WILL PUT THE LIGHT OUT FOREVER. MAYBE GRATH IS A FOOL. MAYBE NOT.'],()=>S.set('skreeg_met'),'SKREEG');
    if(S.f('end_free')&&S.q('q_caravan')==='none')return S.say(['SKREEG: THE LIGHT IS GONE. PINK-SKIN, YOU DID THAT? ...THANK YOU.','SKREEG: NOW MY PEOPLE WANT TO TRADE WITH YOUR VILLAGE. BUT TROLLS SIT ON THE ROAD THROUGH THE HILLS.','SKREEG: KILL THREE TROLLS, THEN TELL THE MERCHANT WOMAN, GRETA, THE FIRST CARAVAN IS COMING.'],()=>S.start('q_caravan'),'SKREEG');
    if(stepIs(S,'q_caravan',2))return S.say(['SKREEG: GRETA SAID YES? HAH! GOBLIN GOODS IN A PINK-SKIN SHOP. NIB WILL NOT STOP JUMPING.','SKREEG: TAKE THIS. EVERY GOBLIN IN THE HILLS WILL KNOW YOU ARE A FRIEND.'],()=>S.set('caravan_done'),'SKREEG');
+   if(S.done('s_nib')&&S.f('end_light'))return S.say(['SKREEG: THE LIGHT IS BACK. MY PEOPLE HIDE IN THE ROCKS AGAIN, AND THE LITTLE ONES CRY AT NIGHT.','SKREEG: BUT YOU SAVED MY NIB. YOU CAN STILL BUY. BE QUICK. IT STINGS OUT HERE.'],()=>S.shop('skreeg'),'SKREEG');
    if(S.done('s_nib')&&(S.f('boss_grath')||S.f('end_free')))return S.say(['SKREEG: GRATH IS GONE. NOW MAYBE WE TRADE INSTEAD OF RAID. I HAVE GOBLIN GOODS. GOOD GOODS. LOOK.'],()=>S.shop('skreeg'),'SKREEG');
    S.say([S.done('s_nib')?'SKREEG: NIB WON\'T STOP TALKING ABOUT YOU. IT\'S VERY ANNOYING. COME BACK WHEN GRATH STOPS RAIDING AND WE CAN TRADE.':'SKREEG: GO AWAY, PINK-SKIN. THIS IS GOBLIN LAND.'],null,'SKREEG');}},
  {id:'calder',map:'world',tx:53,ty:18,name:'SER CALDER',sprite:'npc_calder',marker:S=>stepIs(S,'m2',0)||(S.f('gate_open')&&S.q('s_grumm')==='none')?'!':stepIs(S,'s_grumm',1)?'?':null,
@@ -1629,6 +1658,18 @@ const npcs=[
 npcs.find(n=>n.id==='maren').cond=S=>!S.f('maren_done');
 npcs.push({id:'lira_light',map:'world',tx:7,ty:4,name:'A SMALL LIGHT',sprite:'lira',anim:1,glow:40,cond:S=>S.f('m_talk2')&&!S.G.got.sh1,
  talk:S=>S.say(['A SMALL WARM LIGHT HANGS IN THE AIR. IT GIGGLES, LIKE A CHILD HIDING SOMETHING.','IT CIRCLES YOU ONCE AND DARTS INTO THE BRUSH JUST NORTHWEST OF HERE. CUT IT AND SEE.'],()=>S.set('lira_met'),'?')});
+npcs.push({id:'lira_camp',map:'world',tx:64,ty:23,name:'A SMALL LIGHT',sprite:'lira',anim:1,glow:40,marker:()=>'!',cond:S=>S.f('boss_grath')&&!S.f('lira_camp'),
+ talk:S=>S.say(['A SMALL WARM LIGHT FLICKERS OVER GRATH\'S TRAMPLED BANNER. FOR A MOMENT YOU SEE A GIRL\'S FACE IN IT, FROWNING.','A VOICE, VERY SMALL: THEY CARRIED ME IN A SACK, AND I BURNED THEM THE WHOLE WAY. THEY CRIED. I DIDN\'T WANT TO HURT ANYONE.','THE LIGHT DRIFTS NORTH, TOWARD THE MOUNTAINS, AND IS GONE.'],()=>S.set('lira_camp'),'?')});
+npcs.push({id:'lira_chapel',map:'chapel',tx:13,ty:6,name:'A SMALL LIGHT',sprite:'lira',anim:1,glow:40,marker:()=>'!',cond:S=>S.f('boss_knight')&&!S.f('lira_chapel'),
+ talk:S=>S.say(['THE SMALL LIGHT AGAIN. IT HANGS OVER THE WATER WHERE THE KNIGHT FELL, LIKE A CHILD LOOKING DOWN A WELL.','A VOICE, VERY SMALL: HE KEPT HIS PROMISE. HE HELD THE DOOR. PAPA PROMISED TOO. HE PROMISED HE WOULD COME HOME.','THE LIGHT GOES OUT LIKE A BLOWN CANDLE.'],()=>S.set('lira_chapel'),'?')});
+npcs.push({id:'lira_door',map:'duskhold',tx:19,ty:11,name:'A SMALL LIGHT',sprite:'lira',anim:1,glow:40,marker:()=>'!',cond:S=>S.f('ikey')&&!S.f('boss_vael')&&!S.f('lira_door'),
+ talk:S=>S.say(['THE SMALL LIGHT WAITS BY THE IRON DOOR. IT IS BRIGHTER HERE, AND IT IS SHAKING.','A VOICE, VERY SMALL: HE\'S IN THERE. PAPA. HE TALKS TO ME EVERY NIGHT, BUT HE CAN\'T HEAR ME ANSWER.',
+  S.G.pages.length>=6?'A VOICE, VERY SMALL: YOU READ HIS BOOK. ALL OF IT. SO YOU KNOW HE ISN\'T BAD. HE\'S ONLY SCARED. PLEASE DON\'T BE CRUEL TO HIM.':'A VOICE, VERY SMALL: PAPA WROTE IT ALL DOWN IN HIS BOOK, BUT THE PAGES BLEW AWAY. IF YOU READ THEM ALL, YOU\'D KNOW HE ISN\'T BAD.',
+  'THE LIGHT SLIPS THROUGH THE KEYHOLE.'],()=>S.set('lira_door'),'?')});
+npcs.push({id:'vael_home',map:'world',tx:9,ty:31,name:'VAEL',look:{hair:'#2a1838',shirt:'#5a3a7a',robe:1,mage:'#3d2450',staff:1,staffGem:'#c07aff'},glow:24,
+ cond:S=>S.f('vael_spared')&&S.f('lantern')&&(!S.f('won')||S.f('end_reunite')),
+ talk:S=>S.say(S.f('end_reunite')?[pick(['SHE VISITS THE SHRINE EVERY EVENING, WHEN THE FIRST STAR COMES OUT. SHE SAYS IT IS TOO QUIET THERE WITHOUT HER.','ALDREN AND I ARGUE ABOUT STARLIGHT AGAIN. IT IS THE BEST PART OF MY DAY.','LIRA HAS MADE FRIENDS WITH A GOBLIN BOY AND A DOG. I AM TOLD THIS IS NORMAL.'])]
+  :['I HAVE NOT STOOD IN THIS VILLAGE FOR THREE HUNDRED YEARS. THE WELL HAS MOVED.','GO IN. HE SHOULD HEAR IT FROM YOU FIRST.'],null,'VAEL')});
 npcs.push({id:'nib2',map:'world',tx:19,ty:39,name:'NIB',sprite:'nib',cond:S=>S.f('end_free'),talk:S=>S.say([pick(['NIB: PINK-SKIN! I CAME TO SEE THE VILLAGE! THERE IS A DOG HERE. HE LIKES ME.','NIB: MUM SAYS I CAN STAY UNTIL DARK. IT IS ALWAYS DARK NOW. SO I CAN STAY FOREVER.','NIB: BISCUIT AND I ARE BEST FRIENDS. DON\'T TELL PIP. PIP KNOWS.'])],null,'NIB')});
 
 /* ---------------- quests ---------------- */
@@ -1670,9 +1711,9 @@ const quests={
   steps:[{t:S=>'FIND STAR SHARDS ('+S.G.shards+'/4). CUT BRUSH, BREAK CRACKED WALLS, VISIT ISLANDS.',done:S=>S.G.shards>=4}]},
  s_shards2:{name:'FALLEN STARS II',giver:'ALDREN',desc:'EIGHT SHARDS IN ALL. FOUR ARE STILL OUT THERE.',reward:{item:'starheart',xp:500},
   steps:[{t:S=>'FIND ALL STAR SHARDS ('+S.G.shards+'/8). TWO ARE INSIDE DUNGEONS.',done:S=>S.G.shards>=8},{t:'SHOW ALDREN THE SHARDS.',done:F('shards_done'),at:['world',6,31]}]},
- q_caravan:{name:'THE FIRST CARAVAN',giver:'SKREEG',desc:'THE GOBLINS WANT TO TRADE NOW THE LANTERN IS DARK. TROLLS BLOCK THE ROAD.',reward:{item:'goblin_token',gold:300,xp:600,dust:4},
+ q_caravan:{name:'THE FIRST CARAVAN',post:1,giver:'SKREEG',desc:'THE GOBLINS WANT TO TRADE NOW THE LANTERN IS DARK. TROLLS BLOCK THE ROAD.',reward:{item:'goblin_token',gold:300,xp:600,dust:4},
   steps:[{t:S=>'KILL TROLLS ON THE HILL ROAD ('+Math.min(3,S.since(S.G.q.q_caravan,'kill_troll'))+'/3).',done:(S,q)=>S.since(q,'kill_troll')>=3,at:['world',62,34]},{t:'TELL GRETA A GOBLIN CARAVAN IS COMING.',done:F('caravan_greta'),at:['world',21,31]},{t:'RETURN TO SKREEG.',done:F('caravan_done'),at:['world',56,35]}]},
- q_sorrow:{name:'LIRA\'S SORROW',giver:'ALDREN',desc:'GRIEVING SHADES WALK THE MISTWOOD SINCE THE LANTERN WAS RELIT.',reward:{item:'lantern_ember',xp:600,dust:4},
+ q_sorrow:{name:'LIRA\'S SORROW',post:1,giver:'ALDREN',desc:'GRIEVING SHADES WALK THE MISTWOOD SINCE THE LANTERN WAS RELIT.',reward:{item:'lantern_ember',xp:600,dust:4},
   steps:[{t:S=>'BANISH LIRA\'S SORROW IN THE MISTWOOD ('+Math.min(8,S.since(S.G.q.q_sorrow,'kill_shade'))+'/8).',done:(S,q)=>S.since(q,'kill_shade')>=8,at:['world',18,10]},{t:'RETURN TO ALDREN.',done:F('sorrow_done'),at:['world',6,31]}]},
  s_bounty:{name:'BOUNTY',giver:'BOUNTY BOARD',hidden:1,desc:'WORK FROM THE BOUNTY BOARD BY THE SHRINE. REPEATABLE.',
   steps:[{t:S=>{const b=S.G.bty;return b?'HUNT '+b.label+' ('+Math.min(b.n,S.since(S.G.q.s_bounty,'kill_'+b.type))+'/'+b.n+') FOR '+b.gold+' GOLD.':'CHECK THE BOUNTY BOARD.';},done:(S,q)=>!!S.G.bty&&S.since(q,'kill_'+S.G.bty.type)>=S.G.bty.n,find:S=>S.G.bty?{foe:S.G.bty.type}:null}],
@@ -1704,11 +1745,11 @@ const pages={
  p6:{title:'VAEL\'S JOURNAL, VI',lines:['SEALED IN DUSKHOLD. THREE HUNDRED YEARS OR THREE DAYS, IT IS HARD TO TELL IN THE DARK. WHEN THE SEAL WEAKENS I WILL GO HOME. I WILL BRING HER HOME.']}
 };
 
-SF.register({id:'core',name:GAME.title,version:'2.1',order:0,desc:'The base game.',sprites,tiles,songs,classes,items,enemies,bosses,maps,warps,npcs,quests,shops,pages,
+SF.register({id:'core',name:GAME.title,version:'2.2',order:0,desc:'The base game.',sprites,tiles,songs,classes,items,enemies,bosses,maps,warps,npcs,quests,shops,pages,
  zoneFilters:[(t,map,S)=>S.f('end_free')&&map==='world'?t.filter(x=>x!=='goblin'&&x!=='garcher'&&x!=='gshaman'):null],
  hooks:{tick:S=>{if(S.map==='world'&&S.f('gate_open')&&!S.f('m_vael1')&&!S.f('boss_vael')){const tx=pl.x/16,ty=pl.y/16;if(tx>=40&&ty<=14&&ty>=8)vaelProjection(S);}}},
  start:{map:'world',tx:15,ty:34,dir:1,gold:20,onNew:S=>{S.say(['THE STAR LANTERN HAS BURNED ABOVE BRAMBLEWICK\'S SHRINE FOR THREE HUNDRED YEARS.','TONIGHT IT WENT DARK. THE PEDESTAL IS EMPTY.','ALDREN THE STAR MAGE IS CALLING FOR YOU. HIS HOUSE IS JUST WEST OF THE SHRINE.'],()=>S.start('m1'),'');}},
- ending:{title:'THE END',lines:S=>S.f('end_free')?['YOU OPENED THE LANTERN. LIRA\'S LIGHT','RETURNED TO THE STARS.','THE SHRINE IS DARK, BUT A STARFLOWER','GROWS THERE NOW. THE GOBLINS COME','DOWN FROM THE HILLS TO TRADE.','THE NIGHTS ARE DARKER.','NOBODY MINDS AS MUCH AS THEY THOUGHT.']:
+ ending:{title:'THE END',count:3,lines:S=>S.f('end_reunite')?['YOU OPENED THE LANTERN WITH VAEL','AND ALDREN AT YOUR SIDE.','FREE OF THE GLASS, LIRA\'S LIGHT IS SOFT.','IT BURNS NO ONE. SHE STAYED.','THE GOBLINS COME DOWN FROM THE HILLS','TO TRADE. THE NIGHTS ARE DARKER.','TWO OLD STAR MAGES SHARE ONE FIRE NOW.','A SMALL LIGHT SITS BETWEEN THEM.']:S.f('end_free')?['YOU OPENED THE LANTERN. LIRA\'S LIGHT','RETURNED TO THE STARS.','THE SHRINE IS DARK, BUT A STARFLOWER','GROWS THERE NOW. THE GOBLINS COME','DOWN FROM THE HILLS TO TRADE.','THE NIGHTS ARE DARKER.','NOBODY MINDS AS MUCH AS THEY THOUGHT.']:
   ['THE STAR LANTERN BURNS AGAIN','ABOVE BRAMBLEWICK.','THE GOBLINS STAY IN THE HILLS.','THE MARCH IS SAFE.','SOME NIGHTS, ALDREN SITS BY THE SHRINE','AND TALKS TO IT.','HE SAYS SHE IS LISTENING.']}});
 SF.titleInfo={name:GAME.title,sub:(GAME.subtitle?GAME.subtitle+'  ':'')+'V'+GAME.version};
 })();
@@ -1757,11 +1798,11 @@ const bosses={
   death:['RIMECLAW CRASHES DOWN. THE ICE AROUND THE LAIR CRACKS AND SINGS.','BENEATH ITS CLAWS LIES A HOARD OF FROZEN SILVER, AND A WEAPON FORGED IN THE COLD.'],
   onDeath:S=>{S.say(S.give({classGear:{slot:'weapon',tier:5}}),null,'TREASURE');S.drop('rime',17,6,{id:'ff_band',reward:{item:'rime_band'},say:['YOU PRY A BAND OF FROZEN SILVER FROM THE HOARD.']});}}
 };
-const maps={ff_hollow:{name:'FROSTFANG HOLLOW',sub:'DLC: THE COLD BENEATH THE PASS',rows:FF_MAPS,floor:'i',cutTo:'i',dark:0.7,light:82,song:'frost',respawn:false,amb:'snow',bossLvl:9,
+const maps={ff_hollow:{name:'FROSTFANG HOLLOW',sub:'THE COLD BENEATH THE PASS',rows:FF_MAPS,floor:'i',cutTo:'i',dark:0.7,light:82,song:'frost',respawn:false,amb:'snow',bossLvl:9,
  zones:[{r:[3,13,32,19],t:['ff_icewolf','ff_frostwisp','ff_icewolf','ff_yeti'],n:8,lvl:9},{r:[13,20,22,25],t:['ff_icewolf','ff_frostwisp'],n:3,lvl:9},{r:[2,20,8,25],t:['ff_yeti','ff_frostwisp'],n:2,lvl:9},{r:[27,20,33,25],t:['ff_yeti','ff_icewolf'],n:2,lvl:9}],
  chests:{'3,21':{gold:400,gpotions:2},'32,21':{gold:300,potions:3,xp:200}},
  boss:{id:'rimeclaw',tx:17,ty:4,zone:[9,1,26,9],seal:[[15,10],[16,10],[17,10],[18,10],[19,10],[20,10]]},onEnter:S=>{S.set('ff_enter');}}};
-SF.register({id:'frostfang',name:'FROSTFANG HOLLOW',version:'1.0',order:10,desc:'Post game DLC: an ice cave beneath the High Pass, a frost wyrm, and tier 5 gear.',
+SF.register({id:'frostfang',name:'FROSTFANG HOLLOW',version:'1.0.1',order:10,desc:'Post game DLC: an ice cave beneath the High Pass, a frost wyrm, and tier 5 gear.',
  sprites,tiles,items,enemies,bosses,maps,
  songs:{frost:{t:12,wave:'triangle',v:0.03,m:[81,0,0,79,0,76,0,0,74,0,76,0,79,0,0,0,81,0,83,0,81,0,79,0,76,0,0,0,0,0,0,0],b:[45,0,0,0,0,0,0,0,43,0,0,0,0,0,0,0,41,0,0,0,0,0,0,0,40,0,0,0,0,0,0,0]}},
  patches:[{map:'world',cond:S=>S.f('boss_vael'),set:[[ENT_X,2,'C'],[ENT_X,3,'n']]}],
@@ -1771,7 +1812,7 @@ SF.register({id:'frostfang',name:'FROSTFANG HOLLOW',version:'1.0',order:10,desc:
   talk:S=>{if(S.q('ff_main')==='none')return S.say(['I AM OSK, OF THE FROSTFANG BROTHERHOOD. WE KEEP WATCH ON THE HIGH PASS.','WHEN VAEL FELL, THE MOUNTAIN CRACKED. A CAVE OPENED AT THE TOP OF THE PASS, BESIDE THE SHRINE OF STARS.','SOMETHING SLEPT DOWN THERE. VAEL\'S DARK KEPT IT DROWSY. NOW IT IS WAKING. RIMECLAW. THE FROST WYRM.','IT IS STRONGER THAN ANYTHING YOU HAVE FACED. GO READY. COME BACK ALIVE.'],()=>S.start('ff_main'),'BROTHER OSK');
    if(S.q('ff_main')==='active'&&S.step('ff_main')===2)return S.say(['RIMECLAW IS DEAD? THEN THE PASS WILL SLEEP AGAIN. THE BROTHERHOOD THANKS YOU.','THAT WEAPON YOU CARRY IS RIMEFORGED. THERE IS NONE FINER IN THE MARCH.'],()=>S.set('ff_done'),'BROTHER OSK');
    S.say(['THE MOUNTAIN IS QUIET. COLD, BUT QUIET.'],null,'BROTHER OSK');}}],
- quests:{ff_main:{name:'FROSTFANG HOLLOW',type:'side',giver:'BROTHER OSK',desc:'DLC: A CAVE HAS OPENED AT THE TOP OF THE HIGH PASS.',reward:{xp:800,gold:300},
+ quests:{ff_main:{name:'FROSTFANG HOLLOW',type:'side',giver:'BROTHER OSK',desc:'A CAVE HAS OPENED AT THE TOP OF THE HIGH PASS.',reward:{xp:800,gold:300},
   steps:[{t:'ENTER FROSTFANG HOLLOW AT THE TOP OF THE HIGH PASS, BESIDE THE SHRINE OF STARS.',done:S=>S.f('ff_enter'),at:['world',ENT_X,2]},{t:'SLAY RIMECLAW, THE FROST WYRM.',done:S=>S.f('ff_boss'),at:S=>S.map==='ff_hollow'?['ff_hollow',17,4]:['world',ENT_X,2]},
    {t:'RETURN TO BROTHER OSK IN BRAMBLEWICK.',done:S=>S.f('ff_done'),at:['world',13,36]}]}}
 });
