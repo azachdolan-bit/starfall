@@ -1,7 +1,7 @@
 // Starfall offline cache.
 // The game page: try the network first (3 second limit) so players get updates right away,
 // and fall back to the saved copy when there is no signal. Icons etc: saved copy first.
-const CACHE = 'starfall-2b4d35ac4b6c';
+const CACHE = 'starfall-8aba0e682ce4';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

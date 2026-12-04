@@ -32,6 +32,15 @@ body.touch #ctrl{display:block}
 .sb{pointer-events:auto;touch-action:none;padding:7px 14px;border-radius:14px;background:#26222f;color:#b8b0d0;font:bold 12px monospace;border:2px solid #48425a;letter-spacing:1px}
 .sb.on{background:#48425a;color:#fff}
 @media (orientation:landscape){#sys{left:calc(14px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));bottom:auto;transform:none;flex-direction:column}}
+#bRot{display:none}
+body.touch #bRot{display:block}
+@media (orientation:landscape){html:not(.forced) #bRot{display:none}}
+/* ROTATE button fallback: the page is turned sideways while the phone is upright (see toggleRot in engine_base.js).
+   Sideways, the phone's top edge is the game's left edge and its bottom edge is the game's right edge. */
+html.rot body{right:auto;bottom:auto;top:0;transform-origin:0 0;transform:rotate(90deg)}
+html.rot #sys{left:calc(14px + env(safe-area-inset-top));top:10px;bottom:auto;transform:none;flex-direction:column}
+html.rot #dpad{left:calc(16px + env(safe-area-inset-top));bottom:30px}
+html.rot #btns{right:calc(14px + env(safe-area-inset-bottom));bottom:26px}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -44,7 +53,7 @@ body.touch #ctrl{display:block}
 <div id="ctrl">
  <div id="dpad"><div class="bar bh"></div><div class="bar bv"></div><div class="arm" id="aU">&#9650;</div><div class="arm" id="aD">&#9660;</div><div class="arm" id="aL">&#9664;</div><div class="arm" id="aR">&#9654;</div></div>
  <div id="btns"><div class="btn" id="bB">B<span>SPECIAL</span></div><div class="btn" id="bA">A<span>ATTACK/TALK</span></div><div class="btn" id="bC">+<span>POTION</span></div><div class="btn" id="bR">R<span>ROLL</span></div></div>
- <div id="sys"><div class="sb" id="bM">MENU</div><div class="sb" id="bS">SOUND</div></div>
+ <div id="sys"><div class="sb" id="bM">MENU</div><div class="sb" id="bS">SOUND</div><div class="sb" id="bRot">ROTATE</div></div>
 </div>
 <script>
 'use strict';
@@ -61,12 +70,30 @@ const rnd=(a,b)=>a+Math.random()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),clamp=(v
 const isTouch=(window.matchMedia&&matchMedia('(pointer:coarse)').matches)||('ontouchstart' in window);
 if(isTouch)document.body.classList.add('touch');
 addEventListener('touchstart',()=>{if(!document.body.classList.contains('touch')){document.body.classList.add('touch');layout();}},{passive:true});
-function layout(){const vw=innerWidth,vh=innerHeight,touch=document.body.classList.contains('touch');let aw=vw,ah=vh;
+/* ---------------- landscape switch (the ROTATE button) ----------------
+   rotLock: the browser locked the screen to landscape for us (Android).
+   rotCss:  no lock available (iPhone, or rotation lock on), so the page is turned sideways with CSS while the phone is held upright. */
+let rotCss=false,rotLock=false;try{rotCss=localStorage.getItem('starfall_rot')==='1';}catch(e){}
+function rotActive(){return rotCss&&innerHeight>innerWidth;}
+function layout(){const rot=rotActive(),de=document.documentElement,bs=document.body.style;de.classList.toggle('rot',rot);de.classList.toggle('forced',rot||rotLock||rotCss);
+ let vw=innerWidth,vh=innerHeight;if(rot){bs.width=vh+'px';bs.height=vw+'px';bs.left=vw+'px';const t=vw;vw=vh;vh=t;}else{bs.width=bs.height=bs.left='';}
+ const touch=document.body.classList.contains('touch');let aw=vw,ah=vh;
  if(touch&&vh>=vw)ah=vh-Math.max(262,Math.min(340,vh*0.37));else if(touch)aw=vw-2*Math.min(205,vw*0.24);
  let s=Math.min(aw/W,ah/H);if(s>=2)s=Math.floor(s);
  const cw=Math.round(W*s),ch=Math.round(H*s);
  cv.style.width=cw+'px';cv.style.height=ch+'px';cv.style.left=Math.round((vw-cw)/2)+'px';cv.style.top=Math.max(0,Math.round((ah-ch)/(touch&&vh>=vw?3:2)))+'px';}
 addEventListener('resize',layout);addEventListener('orientationchange',()=>setTimeout(layout,200));layout();
+async function toggleRot(){
+ if(rotCss||rotLock){rotCss=false;if(rotLock){rotLock=false;try{screen.orientation.unlock();}catch(e){}try{if(document.fullscreenElement)await document.exitFullscreen();}catch(e){}}
+  try{localStorage.setItem('starfall_rot','0');}catch(e){}layout();setTimeout(layout,300);return;}
+ if(innerWidth>innerHeight)return;
+ const so=screen.orientation;let ok=false;
+ if(so&&so.lock){try{await so.lock('landscape');ok=true;}catch(e){
+  try{await document.documentElement.requestFullscreen({navigationUI:'hide'});await so.lock('landscape');ok=true;}catch(e2){try{if(document.fullscreenElement)await document.exitFullscreen();}catch(e3){}}}}
+ if(ok)rotLock=true;else{rotCss=true;try{localStorage.setItem('starfall_rot','1');}catch(e){}}
+ layout();setTimeout(layout,300);}
+document.addEventListener('fullscreenchange',()=>{if(rotLock&&!document.fullscreenElement){rotLock=false;try{screen.orientation.unlock();}catch(e){}layout();setTimeout(layout,300);}});
+{const rb=document.getElementById('bRot');if(rb)rb.addEventListener('click',e=>{e.preventDefault();toggleRot();});}
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 document.addEventListener('gesturestart',e=>e.preventDefault());
 document.addEventListener('contextmenu',e=>e.preventDefault());
@@ -153,7 +180,7 @@ addEventListener('keydown',e=>{const k=KB[e.code];unlock();if(!k)return;e.preven
 addEventListener('keyup',e=>{const k=KB[e.code];if(k)release(k);});
 cv.addEventListener('pointerdown',()=>{unlock();cv.focus();});
 const dpad=document.getElementById('dpad'),arms={up:'aU',down:'aD',left:'aL',right:'aR'};let dpId=null;
-function dpSet(e){const r=dpad.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),d=Math.hypot(dx,dy);const s={up:0,down:0,left:0,right:0};
+function dpSet(e){const r=dpad.getBoundingClientRect();let dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);if(document.documentElement.classList.contains('rot')){const t=dx;dx=dy;dy=-t;}const d=Math.hypot(dx,dy);const s={up:0,down:0,left:0,right:0};
  if(d>r.width*0.1){const nx=dx/d,ny=dy/d;if(nx>0.38)s.right=1;if(nx<-0.38)s.left=1;if(ny>0.38)s.down=1;if(ny<-0.38)s.up=1;}
  for(const k in s){if(s[k])press(k);else release(k);document.getElementById(arms[k]).classList.toggle('on',!!s[k]);}}
 dpad.addEventListener('pointerdown',e=>{e.preventDefault();unlock();dpId=e.pointerId;try{dpad.setPointerCapture(e.pointerId);}catch(_){}dpSet(e);});
