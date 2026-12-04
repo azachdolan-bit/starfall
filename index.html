@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0b0912">
-<title>Starfall</title>
+<title>Lumenmarch</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:#0b0912;overflow:hidden;position:fixed;inset:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
@@ -45,7 +45,7 @@ html.rot #btns{right:calc(14px + env(safe-area-inset-bottom));bottom:26px}
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<meta name="apple-mobile-web-app-title" content="Starfall">
+<meta name="apple-mobile-web-app-title" content="Lumenmarch">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body>
@@ -56,9 +56,10 @@ html.rot #btns{right:calc(14px + env(safe-area-inset-bottom));bottom:26px}
  <div id="sys"><div class="sb" id="bM">MENU</div><div class="sb" id="bS">SOUND</div><div class="sb" id="bRot">ROTATE</div></div>
 </div>
 <script>
+const GAME={"name": "Lumenmarch", "title": "LUMENMARCH", "subtitle": "", "version": "2.1"};
 'use strict';
 /* =====================================================================
-   STARFALL ENGINE: BASE LAYER
+   ENGINE: BASE LAYER
    Screen, input, font, sprite helpers, audio, standard tileset.
    Content (maps, NPCs, quests, classes, enemies, bosses, items) lives in
    packs. See DLC_GUIDE.md.
@@ -254,7 +255,7 @@ function buildTiles(){
 buildTiles();
 
 /* =====================================================================
-   STARFALL ENGINE: GAME LAYER
+   ENGINE: GAME LAYER
    Registry (packs), state, maps, combat, enemy AI, boss attack
    primitives, quests, and the S API that packs script against.
    ===================================================================== */
@@ -646,7 +647,7 @@ const LATER=[];function later(n,fn){LATER.push({t:n,fn});}
 function runLater(){for(const l of LATER.slice()){if(--l.t<=0){LATER.splice(LATER.indexOf(l),1);l.fn();}}}
 
 /* =====================================================================
-   STARFALL ENGINE: SYSTEMS
+   ENGINE: SYSTEMS
    Difficulty, save slots, relic loot, champion affixes, perk choices,
    the dodge roll, hit-stop, hero records, Star Trials and New Game+.
    Content for these lives in packs; this file holds the rules.
@@ -755,7 +756,7 @@ function newGamePlus(){const keepInv=G.inv.filter((id,i,a)=>itemDef(id)&&(itemDe
  const st=REG.start;newGame(G.cls,keep);toast('THE SECOND NIGHT BEGINS. FOES ARE STRONGER. SO ARE YOU.');}
 
 /* =====================================================================
-   STARFALL ENGINE: PLAY LOOP + UI
+   ENGINE: PLAY LOOP + UI
    ===================================================================== */
 function newPl(){return{x:G.x,y:G.y,kx:0,ky:0,inv:0,atk:0,atkCd:0,specT:0,shoot:0,swing:0,walk:0,moving:false,isP:true,dash:0,slowT:0,mpWarn:0,hitFrames:[],hitsLeft:0,warpLock:null,roll:0,rollCd:0,rollV:[0,0]};}
 function newGame(cls,keep){const st=REG.start,C=REG.classes[cls];
@@ -1209,7 +1210,7 @@ function drawWin(){ctx.fillStyle='rgba(10,6,20,'+Math.min(0.9,winT/60)+')';ctx.f
  if(winT>120&&(frame>>5)%2)textS('A: KEEP EXPLORING',W/2,182,'#fff',1,'center');}
 function drawTitle(){ctx.fillStyle='rgba(8,6,22,0.62)';ctx.fillRect(0,0,W,H);
  for(let i=0;i<34;i++){const sx=(i*53)%W,sy=(i*37)%70+4;ctx.fillStyle=(frame>>3)%(3+i%4)?'#ffffff':'#4fe3ff';ctx.fillRect(sx,sy,1,1);}
- const T=REG.title||{};textS(T.name||'STARFALL',W/2,22,'#ffd23f',4,'center');textS(T.sub||'',W/2,46,'#c8b0ff',1,'center');
+ const T=REG.title||{};textS(T.name||GAME.title,W/2,22,'#ffd23f',4,'center');textS(T.sub||'',W/2,46,'#c8b0ff',1,'center');
  let x=W/2-4*20+8;for(const id of Object.keys(REG.classes)){const s=SPRITES['hero_'+id];if(s)ctx.drawImage(sprFrame(s,0,1,(frame>>4)%2),x,62,24,24);x+=40;}
  const opts=titleOpts();opts.forEach((o,i)=>{const sel=i===titleSel;textS((sel?'> ':'  ')+o,W/2,104+i*11,sel?'#fff':'#888',1,'center');});
  const lines=isTouch?['D-PAD MOVE   A ATTACK/TALK','B SPECIAL   + POTION   R ROLL']:['ARROWS MOVE   SPACE ATTACK/TALK','X SPECIAL   C POTION   SHIFT ROLL','ENTER MENU'];
@@ -1251,7 +1252,7 @@ const CORE_MAPS={"world": ["TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT
 /* ===== pack file: 01_core.js ===== */
 // @data CORE_MAPS maps_core.json
 /* =====================================================================
-   PACK: CORE  (Starfall: The Sorcerer King)
+   PACK: CORE  (the base game)
    The base game is itself a pack. DLC packs use the exact same format.
    Map rows come from maps_core.json (injected by tools/build.py as CORE_MAPS).
    ===================================================================== */
@@ -1365,7 +1366,7 @@ const classes={
    6:[{name:'PIERCING BOLTS',desc:'BOLTS PASS THROUGH ONE ENEMY.',fx:{pierce:1}},{name:'WARDING',desc:'+4 DEFENSE AND +15 HP.',fx:{def:4,maxHp:15}}],
    8:[{name:'ARCANE FLOW',desc:'+5 MANA REGEN PER SECOND.',fx:{mpRegen:5}},{name:'ARCHMAGE',desc:'ALL YOUR DAMAGE +20%.',fx:{dmgPct:0.2}}],
    10:[{name:'CHAIN LIGHTNING',desc:'BOLTS JUMP TO A SECOND ENEMY.',fx:{chain:1}},{name:'STAR WELL',desc:'NOVA READY 40% SOONER.',fx:{cdMul:0.4}}],
-   12:[{name:'STARFALL',desc:'NOVA CALLS DOWN 6 FALLING STARS.',fx:{novaStars:6}},{name:'TWIN BOLT',desc:'EVERY CAST FIRES TWO BOLTS.',fx:{multishot:1}}]}},
+   12:[{name:'STAR SHOWER',desc:'NOVA CALLS DOWN 6 FALLING STARS.',fx:{novaStars:6}},{name:'TWIN BOLT',desc:'EVERY CAST FIRES TWO BOLTS.',fx:{multishot:1}}]}},
  dwarf:{name:'DWARF',title:'SHIELD OF THE MOUNTAIN',hp:46,hpG:7,def:6,spd:1.1,atk:10,atkG:1.6,crit:0.05,rollCd:90,rollSpd:2.2,
   primary:{kind:'melee',arc:2.3,reach:21,cd:24,anim:16,hits:1,mul:1.25,kb:4.5,heavy:1,label:'AXE CLEAVE'},special:{kind:'slam',cd:260,radius:40,mul:1.6,stun:90,label:'GROUND SLAM (STUNS)'},
   bars:{HEALTH:5,POWER:4,SPEED:1,RANGE:1,DEFENSE:5},desc:'A STUBBORN WALL OF IRON AND BEARD. SLOW TO MOVE AND VERY HARD TO KILL.',strong:'MOST HEALTH AND ARMOR, WIDE HITS, STUNS',weak:'SLOWEST, SHORT REACH, SLOW SWINGS',
@@ -1373,16 +1374,16 @@ const classes={
   perks:{2:[{name:'STONESKIN',desc:'+4 DEFENSE.',fx:{def:4}},{name:'HEAVY HANDS',desc:'ALL YOUR DAMAGE +15%.',fx:{dmgPct:0.15}}],
    4:[{name:'CLEAVE',desc:'WIDER, LONGER AXE SWINGS.',fx:{cleave:1}},{name:'BATTLE RHYTHM',desc:'SWING 20% FASTER.',fx:{aspd:0.2}}],
    6:[{name:'UNBREAKABLE',desc:'+20% MAX HEALTH.',fx:{maxHpPct:0.2}},{name:'IRON GRIP',desc:'20% CHANCE TO STUN ON HIT.',fx:{stun:0.2}}],
-   8:[{name:'EARTHSHAKER',desc:'SLAM IS 50% BIGGER AND STUNS LONGER.',fx:{slamMul:0.5}},{name:'AFTERSHOCK',desc:'SLAM READY 40% SOONER.',fx:{cdMul:0.4}}],
+   8:[{name:'GROUNDBREAKER',desc:'SLAM IS 50% BIGGER AND STUNS LONGER.',fx:{slamMul:0.5}},{name:'AFTERSHOCK',desc:'SLAM READY 40% SOONER.',fx:{cdMul:0.4}}],
    10:[{name:'BERSERKER',desc:'+40% DAMAGE BELOW 40% HEALTH.',fx:{rage:0.4}},{name:'GIANTSBANE',desc:'+25% DAMAGE TO BOSSES AND CHAMPIONS.',fx:{bossMul:0.25}}],
    12:[{name:'MOUNTAIN\'S HEART',desc:'REGENERATE 2 HP PER SECOND.',fx:{regen:2}},{name:'THUNDER AXE',desc:'+10% CRIT, CRITS HIT MUCH HARDER.',fx:{crit:0.1,critMul:0.6}}]}}};
 
 /* ---------------- items ---------------- */
 const items={};
-const WEP={ranger:[['HUNTING BOW',0],['ASHWOOD BOW',4],['LONGBOW OF THE MARCH',8,{range:0.3},'SHOOTS FARTHER.'],['THORNHEART BOW',13,{pierce:1},'ARROWS PIERCE.'],['STARFALL BOW',20,{crit:0.08,bossMul:0.15},'+8% CRIT, +15% VS BOSSES.']],
- elf:[['LEAF BLADES',0],['SILVERLEAF BLADES',3],['MOONSONG BLADES',6,{crit:0.05},'+5% CRIT.'],['DAWNPETAL BLADES',10,{lifesteal:0.04},'HEAL ON HIT.'],['STARFALL BLADES',15,{crit:0.08,spd:0.1},'+8% CRIT, FASTER FEET.']],
- wizard:[['APPRENTICE STAFF',0],['OAKHEART STAFF',4],['EMBER STAFF',8,{burn:1},'SPELLS BURN.'],['STORMGLASS STAFF',13,{mpRegen:4,maxMp:20},'+20 MP, FASTER MANA.'],['STARFALL STAFF',20,{chain:1,maxMp:30},'BOLTS CHAIN. +30 MP.']],
- dwarf:[['IRON AXE',0],['BEARDED AXE',5],['RUNED WARHAMMER',10,{stun:0.15},'15% CHANCE TO STUN.'],['MOUNTAINBREAKER',15,{cleave:1},'HUGE SWINGS.'],['STARFALL AXE',22,{stun:0.2,critMul:0.35},'STUNS, BRUTAL CRITS.']]};
+const WEP={ranger:[['HUNTING BOW',0],['ASHWOOD BOW',4],['LONGBOW OF THE MARCH',8,{range:0.3},'SHOOTS FARTHER.'],['THORNHEART BOW',13,{pierce:1},'ARROWS PIERCE.'],['COMET BOW',20,{crit:0.08,bossMul:0.15},'+8% CRIT, +15% VS BOSSES.']],
+ elf:[['LEAF BLADES',0],['SILVERLEAF BLADES',3],['MOONSONG BLADES',6,{crit:0.05},'+5% CRIT.'],['DAWNPETAL BLADES',10,{lifesteal:0.04},'HEAL ON HIT.'],['COMET BLADES',15,{crit:0.08,spd:0.1},'+8% CRIT, FASTER FEET.']],
+ wizard:[['APPRENTICE STAFF',0],['OAKHEART STAFF',4],['EMBER STAFF',8,{burn:1},'SPELLS BURN.'],['STORMGLASS STAFF',13,{mpRegen:4,maxMp:20},'+20 MP, FASTER MANA.'],['COMET STAFF',20,{chain:1,maxMp:30},'BOLTS CHAIN. +30 MP.']],
+ dwarf:[['IRON AXE',0],['BEARDED AXE',5],['RUNED WARHAMMER',10,{stun:0.15},'15% CHANCE TO STUN.'],['MOUNTAINBREAKER',15,{cleave:1},'HUGE SWINGS.'],['COMET AXE',22,{stun:0.2,critMul:0.35},'STUNS, BRUTAL CRITS.']]};
 const ARM={ranger:[['TRAVELER\'S LEATHERS',0],['HUNTER\'S JERKIN',3],['MISTWALKER CLOAK',6,{spd:0.1},'LIGHT ON THE FEET.'],['WARDEN\'S MAIL',10],['STARWEAVE CLOAK',14,{evade:0.08,maxHp:15},'+15 HP, 8% EVADE.']],
  elf:[['SILK TUNIC',0],['LEAFWEAVE VEST',2],['MOONSHADOW MANTLE',5,{evade:0.05},'5% EVADE.'],['GLADEGUARD SCALE',8,{maxHp:10},'+10 HP.'],['STARWEAVE RAIMENT',12,{evade:0.1,spd:0.1},'10% EVADE, FASTER.']],
  wizard:[['WOOL ROBE',0],['SCHOLAR\'S ROBE',2,{maxMp:10},'+10 MP.'],['RUNED VESTMENTS',5,{mpRegen:2},'FASTER MANA.'],['ASTRAL ROBE',8,{maxMp:20},'+20 MP.'],['STARWEAVE ROBE',12,{mpRegen:4,maxHp:15},'+15 HP, FASTER MANA.']],
@@ -1435,13 +1436,13 @@ enemies.garcher.weapon=(ctx,e)=>{ctx.fillStyle='#8a6a3a';const bx=Math.round(e.x
 
 /* ---------------- bosses ---------------- */
 const bosses={
- brood:{name:'THE BROODMOTHER',sprite:'brood',hp:950,atk:7,def:2,hw:11,hh:8,xp:180,gold:120,flag:'boss_brood',color:'#9aff6a',wake:96,
+ brood:{name:'THE WEBMOTHER',sprite:'brood',hp:950,atk:7,def:2,hw:11,hh:8,xp:180,gold:120,flag:'boss_brood',color:'#9aff6a',wake:96,
   intro:['SOMETHING HUGE UNFOLDS FROM THE RAFTERS. EIGHT RED EYES OPEN, ONE AFTER ANOTHER.'],
   phases:[
    {at:1,move:'strafe',speed:0.7,gap:50,attacks:[{k:'aimed',n:3,spread:0.3,speed:1.7,proj:'spit',poison:150,tele:26,color:'#9aff6a'},{k:'hazard',kind:'web',n:3,radius:18,slow:0.45,dur:420,tele:30},{k:'charge',speed:2.6,dur:34,tele:34},{k:'summon',type:'spiderling',n:2,max:4,tele:30}]},
-   {at:0.6,line:'THE BROODMOTHER SCUTTLES INTO THE RAFTERS! WATCH FOR HER SHADOW!',move:'strafe',speed:0.9,gap:45,attacks:[{k:'leap',radius:34,tele:70,ring:8,proj:'spit',poison:120},{k:'aimed',n:5,spread:0.25,volleys:2,speed:1.8,proj:'spit',poison:150,tele:24,color:'#9aff6a'},{k:'hazard',kind:'web',n:4,radius:18,slow:0.45,dur:420,tele:30},{k:'summon',type:'spiderling',n:3,max:5,tele:30}]},
+   {at:0.6,line:'THE WEBMOTHER SCUTTLES INTO THE RAFTERS! WATCH FOR HER SHADOW!',move:'strafe',speed:0.9,gap:45,attacks:[{k:'leap',radius:34,tele:70,ring:8,proj:'spit',poison:120},{k:'aimed',n:5,spread:0.25,volleys:2,speed:1.8,proj:'spit',poison:150,tele:24,color:'#9aff6a'},{k:'hazard',kind:'web',n:4,radius:18,slow:0.45,dur:420,tele:30},{k:'summon',type:'spiderling',n:3,max:5,tele:30}]},
    {at:0.25,line:'SHE SHRIEKS IN FURY!',move:'strafe',speed:1.1,gap:34,attacks:[{k:'leap',radius:36,tele:60,ring:12,proj:'spit',poison:120},{k:'ring',n:12,rings:2,speed:1.3,proj:'spit',poison:120,tele:26,color:'#9aff6a'},{k:'charge',speed:3.2,dur:36,tele:28},{k:'hazard',kind:'poison',n:3,radius:16,dps:0.35,dur:300,tele:30}]}],
-  death:['THE BROODMOTHER CURLS UP AND IS STILL.','AMONG THE BONES OF HER NEST YOU FIND HALF OF A CRACKED STONE RUNE. THE OTHER HALF HAS BEEN TORN AWAY. CLAW MARKS. GOBLIN CLAWS.'],
+  death:['THE WEBMOTHER CURLS UP AND IS STILL.','AMONG THE BONES OF HER NEST YOU FIND HALF OF A CRACKED STONE RUNE. THE OTHER HALF HAS BEEN TORN AWAY. CLAW MARKS. GOBLIN CLAWS.'],
   onDeath:S=>{S.set('rune_half');}},
  grath:{name:'WARCHIEF GRATH',sprite:'grath',hp:1900,atk:11,def:5,hw:9,hh:10,xp:320,gold:260,flag:'boss_grath',color:'#ff8a3a',guard:1,wake:90,
   intro:['GRATH: A PINK-SKIN, IN MY CAMP? HAH! MY SHIELD HAS TURNED A HUNDRED SWORDS.','GRATH: COME ON THEN. HIT ME. IF YOU CAN FIND A WAY PAST IT.'],
@@ -1451,13 +1452,13 @@ const bosses={
   death:['GRATH: ARGH... SO ALDREN\'S DOG BITES.','GRATH: YOU DON\'T EVEN KNOW, DO YOU? THAT LANTERN BURNS US. OUR SKIN BLISTERS IN ITS LIGHT. THREE HUNDRED YEARS WE HID IN THESE HILLS.','GRATH: VAEL SAID HE WOULD PUT IT OUT. FOREVER. TAKE YOUR ROCK. THEN ASK YOUR STAR MAGE WHAT IS INSIDE THAT GLASS.'],
   onDeath:S=>{S.set('rune_full');S.toast('YOU JOIN THE TWO HALVES. THE GATE RUNE IS WHOLE.');}},
  knight:{name:'THE DROWNED KNIGHT',sprite:'knight',hp:1700,atk:12,def:4,hw:8,hh:10,xp:300,gold:200,flag:'boss_knight',color:'#6fb8ff',wake:90,
-  intro:['A KNIGHT RISES FROM THE FLOODED ALTAR. WATER STREAMS FROM HIS VISOR.','ODRIC: NONE... SHALL... PASS. THE CHAPEL... MUST HOLD.'],
+  intro:['A KNIGHT RISES FROM THE FLOODED ALTAR. WATER STREAMS FROM HIS VISOR.','ODRIC: TURN BACK... THE DOOR IS HELD. THE CHAPEL... MUST HOLD.'],
   phases:[
    {at:1,move:'chase',speed:0.6,gap:50,attacks:[{k:'charge',speed:3,dur:45,tele:36},{k:'slam',radius:40,tele:40,ring:10,proj:'ice'},{k:'aimed',proj:'ice',n:3,spread:0.2,volleys:2,speed:1.8,tele:26,color:'#6fb8ff'}]},
    {at:0.5,line:'THE WATERS RISE AROUND THE KNIGHT!',move:'chase',speed:0.7,gap:40,attacks:[{k:'hazard',kind:'ice',n:4,radius:18,slow:0.5,dur:360,tele:30},{k:'summon',type:'drowned',n:2,max:3,lvl:5,tele:30},{k:'spiral',proj:'ice',arms:4,dur:110,rate:6,speed:1.2,tele:30,color:'#6fb8ff'},{k:'leap',radius:36,tele:60,ring:10,proj:'ice'}]}],
   death:['THE KNIGHT SINKS TO ONE KNEE. WATER POURS FROM HIS ARMOR.','ODRIC: MAREN...? IS THE CHAPEL SAFE? I HELD THE DOOR... I HELD IT...','HIS ARMOR FALLS EMPTY. A SILVER LOCKET RESTS IN THE GAUNTLET. MAREN WILL WANT TO KNOW.'],
   onDeath:S=>{}},
- vael:{name:'VAEL, THE SORCERER KING',sprite:'vael',hp:10000,atk:24,def:6,hw:8,hh:10,xp:900,gold:600,flag:'boss_vael',color:'#c07aff',song:'boss2',wake:100,
+ vael:{name:'VAEL, THE FALLEN STAR MAGE',sprite:'vael',hp:10000,atk:24,def:6,hw:8,hh:10,xp:900,gold:600,flag:'boss_vael',color:'#c07aff',song:'boss2',wake:100,
   intro:['VAEL: ALDREN SENDS A CHILD TO DO WHAT HE NEVER HAD THE COURAGE TO DO HIMSELF.','VAEL: DO YOU EVEN KNOW WHAT BURNS INSIDE THAT LANTERN? MY DAUGHTER. MY LIRA.','VAEL: I LOST HER ONCE. I WILL NOT LOSE HER TWICE.'],
   phases:[
    {at:1,move:'hover',speed:0.6,gap:50,attacks:[{k:'aimed',n:3,spread:0.22,volleys:3,speed:1.9,tele:26},{k:'teleport',tele:20},{k:'ring',n:12,rings:2,speed:1.25,tele:30},{k:'rain',kind:'blast',n:5,radius:15,tele:48,mul:1.1}]},
@@ -1560,7 +1561,7 @@ const npcs=[
  {id:'aldren',map:'world',tx:6,ty:31,name:'ALDREN',sprite:'npc_aldren',marker:S=>(!S.f('m_talk1')||stepIs(S,'m1',3)||(S.f('lantern')&&!S.f('won'))||stepIs(S,'s_shards2',1))?'!':null,
   talk:S=>{const C=S.cls();
    if(!S.f('m_talk1'))return S.say(['AH. YOU CAME. GOOD.','THE STAR LANTERN IS GONE. GOBLINS CLIMBED THE SHRINE AT MOONRISE AND CARRIED IT EAST, TOWARD THE MOUNTAINS.','I HAVE KEPT THAT LANTERN FOR THREE HUNDRED YEARS. ITS LIGHT HOLDS BACK THINGS THAT WOULD OTHERWISE WALK INTO OUR HOMES.','THE ONLY ROAD TO THE MOUNTAINS IS SEALED BY A RUNE GATE. I HID ITS RUNE IN THE OLD WATCHTOWER, DEEP IN THE MISTWOOD.','SEEK TAMSIN THE RANGER AT HER LODGE FIRST. NOBODY KNOWS THOSE WOODS BETTER.',classLine[C],'AND SPEAK WITH THE VILLAGE. GRETA SELLS GEAR, BRANNOC HONES IT, AND THE BOUNTY BOARD BY THE SHRINE ALWAYS HAS WORK.'],()=>S.set('m_talk1'),'ALDREN');
-   if(stepIs(S,'m1',3))return S.say(['YOU FOUGHT THE BROODMOTHER AND LIVED? THEN THE STARS CHOSE WELL.','BUT THIS IS ONLY HALF THE RUNE. THESE ARE GOBLIN CLAW MARKS. GRATH, THE WARCHIEF OF THE EASTERN HILLS. HIS RAIDERS REACHED THE TOWER FIRST.','CROSS THE OLD STONE BRIDGE. SER CALDER GUARDS THE MOUNTAIN ROAD. HE WILL KNOW WHERE GRATH CAMPS.','...A JOURNAL PAGE? LET ME SEE. NO. NO, IT CANNOT BE. KEEP IT. WE WILL SPEAK OF IT ANOTHER TIME.'],()=>S.set('m_talk2'),'ALDREN');
+   if(stepIs(S,'m1',3))return S.say(['YOU FOUGHT THE WEBMOTHER AND LIVED? THEN THE STARS CHOSE WELL.','BUT THIS IS ONLY HALF THE RUNE. THESE ARE GOBLIN CLAW MARKS. GRATH, THE WARCHIEF OF THE EASTERN HILLS. HIS RAIDERS REACHED THE TOWER FIRST.','CROSS THE OLD STONE BRIDGE. SER CALDER GUARDS THE MOUNTAIN ROAD. HE WILL KNOW WHERE GRATH CAMPS.','...A JOURNAL PAGE? LET ME SEE. NO. NO, IT CANNOT BE. KEEP IT. WE WILL SPEAK OF IT ANOTHER TIME.'],()=>S.set('m_talk2'),'ALDREN');
    if(S.f('lantern')&&!S.f('won'))return S.say(['THE LANTERN. YOU BROUGHT IT HOME.','...AND YOU KNOW NOW. VAEL WAS MY APPRENTICE. LIRA WAS HIS DAUGHTER. HER LIGHT IS WHAT BURNS INSIDE THAT GLASS.','I TOLD MYSELF IT WAS FOR THE VILLAGE. THAT ONE SMALL CRUELTY BOUGHT THREE HUNDRED YEARS OF SAFE NIGHTS.','THE CHOICE SHOULD NOT BE MINE AGAIN. IT IS YOURS. RELIGHT THE SHRINE AND KEEP THE MARCH SAFE. OR OPEN THE LANTERN AND LET HER REST.'],
     ()=>S.ask('THE STAR LANTERN',['RELIGHT THE SHRINE','SET LIRA FREE'],i=>{S.set(i?'end_free':'end_light');
      S.say(i?['YOU OPEN THE LANTERN. A SMALL WARM LIGHT RISES, CIRCLES ONCE AROUND ALDREN\'S HEAD, AND DRIFTS UP INTO THE STARS.','ALDREN: ...GOODBYE, LITTLE ONE. GIVE YOUR FATHER MY APOLOGIES.']:['YOU SET THE LANTERN ON THE PEDESTAL. ITS LIGHT ROLLS OUT OVER BRAMBLEWICK LIKE A TIDE.','ALDREN: THANK YOU. I WILL SIT WITH HER, SOME NIGHTS. SOMEONE SHOULD.'],()=>{S.set('won');S.save();S.ending();},'ALDREN');}),'ALDREN');
@@ -1596,7 +1597,7 @@ const npcs=[
    if(stepIs(S,'s_rats',1))return S.say(['TEN RATS! THE BARLEY THANKS YOU. AND HERE, THE HAT. WEAR IT WITH PRIDE.'],()=>S.set('rats_done'),'WENNA');
    S.say([S.f('end_free')?'A GOBLIN HELPED ME BRING IN THE BARLEY. TALKED THE WHOLE TIME. I THINK WE\'RE FRIENDS NOW?':S.f('end_light')?'THE LIGHT\'S BACK OVER THE SHRINE. THE SHEEP WENT RIGHT BACK TO THE TREE LINE. SILLY THINGS.':'THE FIELDS ARE QUIETER NOW. THE SHEEP STILL WON\'T GO NEAR THE TREE LINE, MIND.'],null,'WENNA');}},
  {id:'tamsin',map:'world',tx:9,ty:20,name:'TAMSIN',sprite:'npc_tamsin',marker:S=>(!S.f('m_tamsin')&&S.f('m_talk1'))||(S.f('m_tamsin')&&S.q('s_wolves')==='none')||(S.done('s_wolves')&&S.q('s_greymaw')==='none')?'!':(stepIs(S,'s_wolves',1)||stepIs(S,'s_greymaw',1))?'?':null,
-  talk:S=>{if(!S.f('m_tamsin'))return S.say(['ALDREN SENT YOU? FIGURES. HE ONLY KNOCKS WHEN SOMETHING\'S ON FIRE.','THE WATCHTOWER IS EAST OF HERE, AT THE END OF THE TRAIL. BUT LISTEN. A BROODMOTHER NESTS UP THERE NOW. BIG AS A WAGON.','SHE SPITS POISON AND SPINS WEBS THAT GLUE YOUR BOOTS. WHEN SHE CLIMBS INTO THE RAFTERS, WATCH THE FLOOR FOR HER SHADOW AND MOVE.','POISON EATS AT YOU UNTIL YOU DRINK A POTION. TAKE THESE. AND DON\'T FIGHT HER UNTIL YOU\'VE GOT A FEW LEVELS ON YOU.'],()=>{S.set('m_tamsin');S.give({potions:2});},'TAMSIN');
+  talk:S=>{if(!S.f('m_tamsin'))return S.say(['ALDREN SENT YOU? FIGURES. HE ONLY KNOCKS WHEN SOMETHING\'S ON FIRE.','THE WATCHTOWER IS EAST OF HERE, AT THE END OF THE TRAIL. BUT LISTEN. A WEBMOTHER NESTS UP THERE NOW. BIG AS A WAGON.','SHE SPITS POISON AND SPINS WEBS THAT GLUE YOUR BOOTS. WHEN SHE CLIMBS INTO THE RAFTERS, WATCH THE FLOOR FOR HER SHADOW AND MOVE.','POISON EATS AT YOU UNTIL YOU DRINK A POTION. TAKE THESE. AND DON\'T FIGHT HER UNTIL YOU\'VE GOT A FEW LEVELS ON YOU.'],()=>{S.set('m_tamsin');S.give({potions:2});},'TAMSIN');
    if(S.q('s_wolves')==='none')return S.say(['WOLVES HAVE BEEN TAKING SHEEP FROM WENNA\'S FIELDS. I COULD USE ANOTHER HUNTER. BRING DOWN EIGHT AND I\'LL MAKE IT WORTH YOUR WHILE.'],()=>S.start('s_wolves'),'TAMSIN');
    if(stepIs(S,'s_wolves',1))return S.say(['EIGHT. NOT BAD. HERE, A FANG FROM THE FIRST WOLF I EVER KILLED. IT SHARPENS THE EYE.'],()=>S.set('wolves_done'),'TAMSIN');
    if(S.done('s_wolves')&&S.q('s_greymaw')==='none')return S.say(['THERE\'S ONE MORE. GREYMAW. THE ALPHA. HE HUNTS THE EASTERN HILLS, PAST THE BRIDGE. BIGGER, FASTER AND SMARTER THAN THE REST.','BRING HIM DOWN AND I\'LL SEE YOU PROPERLY ARMORED.'],()=>S.start('s_greymaw'),'TAMSIN');
@@ -1617,7 +1618,7 @@ const npcs=[
    if(S.f('won'))return S.say([S.f('end_free')?'GOBLIN CARAVANS ON MY ROAD. MY WARDENS DON\'T KNOW WHETHER TO SALUTE OR DRAW. NEITHER DO I.':'THE LANTERN\'S LIGHT REACHES ALL THE WAY UP HERE AGAIN. THE GOBLINS HAVE GONE BACK INTO THE ROCKS.'],null,'SER CALDER');
    S.say([S.f('gate_open')?'DUSKHOLD SITS AT THE TOP OF THE PASS. NOTHING GOOD HAS COME DOWN THAT ROAD IN THREE HUNDRED YEARS.':'THE GATE IS SEALED. ONLY THE GATE RUNE OPENS IT.'],null,'SER CALDER');}},
  {id:'weylin',map:'world',tx:47,ty:43,name:'WEYLIN',sprite:'npc_weylin',marker:S=>S.q('s_pages')==='none'?'!':stepIs(S,'s_pages',1)?'?':null,
-  talk:S=>{if(S.q('s_pages')==='none')return S.say(['A VISITOR. HOW RARE. I AM WEYLIN. I COLLECT THINGS THAT OTHER PEOPLE THROW AWAY. TRUTHS, MOSTLY.','THIS PAGE WASHED UP IN THE MARSH. IT\'S FROM A JOURNAL. VAEL\'S JOURNAL. THE SORCERER KING HIMSELF.','THERE ARE SIX PAGES, I THINK, SCATTERED ACROSS THE MARCH. FIND THEM ALL AND YOU\'LL KNOW WHAT ALDREN NEVER TOLD ANYONE.','DO THAT, AND I\'LL GIVE YOU THE FINEST THING I OWN.'],()=>{S.say(S.give({page:'p4'}),null,'JOURNAL');S.start('s_pages');},'WEYLIN');
+  talk:S=>{if(S.q('s_pages')==='none')return S.say(['A VISITOR. HOW RARE. I AM WEYLIN. I COLLECT THINGS THAT OTHER PEOPLE THROW AWAY. TRUTHS, MOSTLY.','THIS PAGE WASHED UP IN THE MARSH. IT\'S FROM A JOURNAL. VAEL\'S JOURNAL. THE FALLEN STAR MAGE HIMSELF.','THERE ARE SIX PAGES, I THINK, SCATTERED ACROSS THE MARCH. FIND THEM ALL AND YOU\'LL KNOW WHAT ALDREN NEVER TOLD ANYONE.','DO THAT, AND I\'LL GIVE YOU THE FINEST THING I OWN.'],()=>{S.say(S.give({page:'p4'}),null,'JOURNAL');S.start('s_pages');},'WEYLIN');
    if(stepIs(S,'s_pages',1))return S.say(['ALL SIX. READ TOGETHER, THEY\'RE NOT THE WORDS OF A MONSTER, ARE THEY? JUST A FATHER WHO COULDN\'T LET GO.','HERE. STARWEAVE, MADE BY THE OLD STAR MAGES. IT\'S WASTED ON A HERMIT.'],()=>S.set('pages_done'),'WEYLIN');
    S.say([S.done('s_pages')?'THE TRUTH IS A HEAVY THING. CARRY IT CAREFULLY.':'PAGES SO FAR: '+S.G.pages.length+' OF 6. CHECK THE CHESTS OF RUINS AND CAMPS. VAEL WROTE A GREAT DEAL.'],null,'WEYLIN');}},
  {id:'maren',map:'world',tx:62,ty:50,name:'MAREN',sprite:'npc_maren',glow:30,marker:S=>S.q('s_maren')==='none'?'!':stepIs(S,'s_maren',1)?'?':null,
@@ -1703,13 +1704,13 @@ const pages={
  p6:{title:'VAEL\'S JOURNAL, VI',lines:['SEALED IN DUSKHOLD. THREE HUNDRED YEARS OR THREE DAYS, IT IS HARD TO TELL IN THE DARK. WHEN THE SEAL WEAKENS I WILL GO HOME. I WILL BRING HER HOME.']}
 };
 
-SF.register({id:'core',name:'STARFALL',version:'2.1',order:0,desc:'The base game.',sprites,tiles,songs,classes,items,enemies,bosses,maps,warps,npcs,quests,shops,pages,
+SF.register({id:'core',name:GAME.title,version:'2.1',order:0,desc:'The base game.',sprites,tiles,songs,classes,items,enemies,bosses,maps,warps,npcs,quests,shops,pages,
  zoneFilters:[(t,map,S)=>S.f('end_free')&&map==='world'?t.filter(x=>x!=='goblin'&&x!=='garcher'&&x!=='gshaman'):null],
  hooks:{tick:S=>{if(S.map==='world'&&S.f('gate_open')&&!S.f('m_vael1')&&!S.f('boss_vael')){const tx=pl.x/16,ty=pl.y/16;if(tx>=40&&ty<=14&&ty>=8)vaelProjection(S);}}},
  start:{map:'world',tx:15,ty:34,dir:1,gold:20,onNew:S=>{S.say(['THE STAR LANTERN HAS BURNED ABOVE BRAMBLEWICK\'S SHRINE FOR THREE HUNDRED YEARS.','TONIGHT IT WENT DARK. THE PEDESTAL IS EMPTY.','ALDREN THE STAR MAGE IS CALLING FOR YOU. HIS HOUSE IS JUST WEST OF THE SHRINE.'],()=>S.start('m1'),'');}},
  ending:{title:'THE END',lines:S=>S.f('end_free')?['YOU OPENED THE LANTERN. LIRA\'S LIGHT','RETURNED TO THE STARS.','THE SHRINE IS DARK, BUT A STARFLOWER','GROWS THERE NOW. THE GOBLINS COME','DOWN FROM THE HILLS TO TRADE.','THE NIGHTS ARE DARKER.','NOBODY MINDS AS MUCH AS THEY THOUGHT.']:
   ['THE STAR LANTERN BURNS AGAIN','ABOVE BRAMBLEWICK.','THE GOBLINS STAY IN THE HILLS.','THE MARCH IS SAFE.','SOME NIGHTS, ALDREN SITS BY THE SHRINE','AND TALKS TO IT.','HE SAYS SHE IS LISTENING.']}});
-SF.titleInfo={name:'STARFALL',sub:'THE SORCERER KING  V2.1'};
+SF.titleInfo={name:GAME.title,sub:(GAME.subtitle?GAME.subtitle+'  ':'')+'V'+GAME.version};
 })();
 
 const FF_MAPS=["IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII", "IIIIIIIIIiiiiiiiiiiiiiiiiiiIIIIIIIII", "IIIIIIIIIiiiiiiiiiiiiiiiiiiIIIIIIIII", "IIIIIIIIIiiiyiiiiiiiiiiyiiiIIIIIIIII", "IIIIIIIIIiiiiiiiiiiiiiiiiiiIIIIIIIII", "IIIIIIIIIiiiiiiiiiiiiiiiiiiIIIIIIIII", "IIIIIIIIIiiiiiiiiiiiiiiiiiiIIIIIIIII", "IIIIIIIIIiiiyiiiiiiiiiiyiiiIIIIIIIII", "IIIIIIIIIiiiiiiiiiiiiiiiiiiIIIIIIIII", "IIIIIIIIIiiiiiiiiiiiiiiiiiiIIIIIIIII", "IIIIIIIIIIIIIIIiiiiiiIIIIIIIIIIIIIII", "IIIIIIIIIIIIIIIiiiiiiIIIIIIIIIIIIIII", "IIIIIIIIIIIIIIIiiiiiiIIIIIIIIIIIIIII", "IIIiiiiiiIiiiiiiiiiIiiiiiiiiiIiiiIII", "IIIiiiiiiiiiiiiiiiIiiIiiiiiiiiIiIIII", "IIIiiIyiiiIIiiiiiiiiiiiiiiIiiyiiiIII", "IIIiiiiiiIiiiiIiiyiiiiiiIiIiiiiiiIII", "IIIiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiIII", "IIIiiiiiiiiiiiiiIiiiiiiiiiiiiiiiiIII", "IIIiiiiiiiiiiiiiiiiiiiIiiiiiiIiiIIII", "IIiiiiiiiIIIIiiiiiiiiiiIIIIiiiiiiiII", "IIiciiiiiIIIIiiiiiiiiiiIIIIiiiiiciII", "IIiyiiiiiIIIIiiiiiiiiiiIIIIiiiiiyiII", "IIiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiII", "IIiiiiiiiIIIIiiiiiiiiiiIIIIiiiiiiiII", "IIiiiiiiiIIIIiiiiiiiiiiIIIIiiiiiiiII", "IIIIIIIIIIIIIiiiiUiiiiiIIIIIIIIIIIII", "IIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIIII"];
