@@ -2,7 +2,7 @@
 // The game page: try the network first (3 second limit) so players get updates right away,
 // and fall back to the saved copy when there is no signal. Icons etc: saved copy first.
 const PREFIX = 'next-';
-const CACHE = PREFIX + 'a3cd4ce0b6bb';
+const CACHE = PREFIX + '85c1a2231a23';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
